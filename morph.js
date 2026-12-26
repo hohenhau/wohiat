@@ -40,15 +40,30 @@ function samples(shape, count) {
     return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]
   })
 }
-function tween(a, b) {
-  if (!a || !b) {
-    const item = a || b
-    return (t) =>
-      item.ring.map(([x, y]) => [
-        item.x + (x - item.x) * (a ? 1 - t : t),
-        item.y + (y - item.y) * (a ? 1 - t : t),
-      ])
+// Ignore vertex order, re-sampling, and movement below source simplification precision.
+function sameFootprint(a, b) {
+  const tolerance = Math.min(0.11, Math.min(a.size, b.size) * 0.015)
+  if (
+    Math.abs(a.x - b.x) > tolerance ||
+    Math.abs(a.y - b.y) > tolerance ||
+    Math.abs(Math.abs(a.area) - Math.abs(b.area)) > Math.max(Math.abs(a.area), Math.abs(b.area)) * 0.015
+  )
+    return false
+  function follows(points, ring) {
+    return points.every(([x, y]) =>
+      ring.some(([u, v], i) => {
+        const [endX, endY] = ring[(i + 1) % ring.length],
+          dx = endX - u,
+          dy = endY - v
+        const t = Math.max(0, Math.min(1, ((x - u) * dx + (y - v) * dy) / (dx * dx + dy * dy || 1)))
+        return (x - u - dx * t) ** 2 + (y - v - dy * t) ** 2 <= tolerance * tolerance
+      }),
+    )
   }
+  return follows(a.ring, b.ring) && follows(b.ring, a.ring)
+}
+function tween(a, b) {
+  if (sameFootprint(a, b)) return () => a.ring
   const n = Math.min(1600, Math.max(20, a.ring.length, b.ring.length) * 2)
   const p = samples(a, n),
     q = samples(b, n)
@@ -74,6 +89,7 @@ function tween(a, b) {
     })
 }
 function pairRings(from, to) {
+  const leaving = []
   const remaining = to.map(describe)
   const pairs = from
     .map(describe)
@@ -89,9 +105,13 @@ function pairRings(from, to) {
           best = score
         }
       })
-      return tween(a, index < 0 ? null : remaining.splice(index, 1)[0])
+      if (index < 0) {
+        leaving.push(a.ring)
+        return null
+      }
+      return tween(a, remaining.splice(index, 1)[0])
     })
-  return pairs.concat(remaining.map((b) => tween(null, b)))
+  return { matched: pairs.filter(Boolean), leaving, entering: remaining.map((b) => b.ring) }
 }
 let morphKey = '',
   morphs = [],
@@ -106,6 +126,43 @@ function boundaryCaption() {
   const [a, b] = adjacent(year)
   return a === b ? 'Boundary map · ' + format(a) : 'Interpolated · ' + format(a) + ' – ' + format(b)
 }
+// A political change has its own date, independent of geometry snapshots.
+const politicalChanges = [
+  { zone: 'Germany', start: 1933, end: 1945, label: 'Nazi Germany', color: '#b95960' },
+  { zone: 'East Prussia', start: 1933, end: 1945, label: 'East Prussia', color: '#b95960' },
+]
+function appearance(zone, v, base) {
+  const era = politicalChanges.find((e) => e.zone === zone && v > e.start - 1 && v < e.end)
+  if (!era) return { label: zone, color: base }
+  return {
+    label: v >= era.start ? era.label : zone,
+    color: mixColor(base, era.color, Math.min(1, v - era.start + 1)),
+  }
+}
+function mixColor(a, b, t) {
+  return (
+    '#' +
+    [1, 3, 5]
+      .map((i) =>
+        Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')
+  )
+}
+// Keep Central European geometry fixed until the 1938 territorial changes.
+// The next available German occupation map is dated 1945.
+function territorialFraction(name, a, b, v) {
+  if (
+    a === 1930 &&
+    b === 1938 &&
+    ['Germany', 'Austria', 'East Prussia', 'Czechoslovakia'].includes(name)
+  )
+    return Math.max(0, v - 1937)
+  if (a === 1938 && b === 1945 && /^(Germany( |$)|Austria$)/.test(name)) return Math.max(0, v - 1944)
+  return (v - a) / (b - a)
+}
 function interpolateRegions(v) {
   const [a, b] = adjacent(v)
   if (a === b) return boundaries[a]
@@ -118,19 +175,46 @@ function interpolateRegions(v) {
         if (!names.has(name)) names.set(name, { entry, from: [], to: [] })
         names.get(name)[date === a ? 'from' : 'to'].push(...parts.flat())
       }
-    morphs = Array.from(names.values(), ({ entry, from, to }) => ({
+    // A one-to-one rename with the same footprint needs one fill, not two overlapping fades.
+    const incoming = [...names.values()].filter((z) => !z.from.length)
+    for (const old of names.values()) {
+      if (old.to.length) continue
+      const candidates = incoming.filter(
+        (next) =>
+          names.has(next.entry[0]) &&
+          next.to.length === old.from.length &&
+          old.from.every((ring, i) => sameFootprint(describe(ring), describe(next.to[i]))),
+      )
+      if (candidates.length !== 1) continue
+      const next = candidates[0]
+      old.to = old.from
+      old.successor = next.entry[0]
+      names.delete(old.successor)
+    }
+    morphs = Array.from(names.values(), ({ entry, from, to, successor }) => ({
+      successor,
+      original: from,
       entry,
-      rings: pairRings(from, to),
-      added: !from.length,
-      removed: !to.length,
+      ...pairRings(from, to),
     }))
   }
-  const t = (v - a) / (b - a)
-  return morphs.map(({ entry, rings, added, removed }) => [
-    ...entry.slice(0, 3),
-    [rings.map((f) => f(t))],
-    added ? t : removed ? 1 - t : 1,
-  ])
+  return morphs.flatMap(({ entry, matched, entering, leaving, successor, original }) => {
+    const t = territorialFraction(entry[0], a, b, v)
+    if (t === 0) return original.length ? [[...entry.slice(0, 3), [original], 1, true]] : []
+
+    const groups = []
+    const add = (rings, alpha) => {
+      if (rings.length)
+        groups.push([...entry.slice(0, 3), [rings], alpha, groups.length === 0, successor, t])
+    }
+    add(
+      matched.map((f) => f(t)),
+      1,
+    )
+    add(leaving, 1 - t)
+    add(entering, t)
+    return groups
+  })
 }
 function animateBorders(target, animated) {
   cancelAnimationFrame(frame)

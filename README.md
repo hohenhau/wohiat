@@ -15,11 +15,11 @@ Press **/** to search. Try Roman Empire, Franz Ferdinand, Battle of the Somme, H
 | Human Epoch | 10,000 BCE to 2026 CE | Annual selection, with animated shapes between 53 historical maps. |
 | Geological Time | 250 Ma to present | 10-million-year plate frames through 10 Ma, then a recent model starting at 100,000 BP. Navigation steps fall to 1,000, 100 and finally 10 years. |
 
-Select **Geological Time → Doggerland** and press play to see the North Sea flood. Search for Pangaea to jump to 200 million years ago. Geological date entry accepts years before present. The ruler changes scale toward the present. The gap between 10 Ma and 100,000 BP has no intermediate maps.
+Select **Geological Time → Doggerland** and press play to see the North Sea flood. Search for Pangaea to jump to 200 million years ago. Geological date entry accepts years before present. The ruler changes scale toward the present. The camera stays fixed while the two map styles crossfade. The gap between 10 Ma and 100,000 BP has no intermediate maps.
 
 The [UK offshore environmental assessment](https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/504569/OESEA3_A1i_Cultural_heritage.pdf) places Britain's separation around 9,000–8,500 years ago. The illustrative curve in time.js puts sea level 30 m below present at 8,750 BP, approximately the connecting depth in this grid. The shader exposes modern seabed shallower than the selected depth. It omits isostatic rebound, sediment transport, connectivity to open water and regional variations. Ice fields are schematic. The displayed precision supports animation and does not indicate dating accuracy.
 
-The Human Epoch uses modern terrain. Intervening map shapes are visual estimates. morph.js matches nearby rings with a shared region name and interpolates their sampled perimeters. Unmatched components expand or contract about their centers. Names, topology, contested borders and large changes can cause gaps, overlaps or distortions. Snapshots end in 2010. The year display skips year zero.
+The Human Epoch uses modern terrain. Intervening map shapes are visual estimates. morph.js matches nearby rings with a shared region name and interpolates their sampled perimeters. Unmatched components fade in place. Matched regions keep their fill opacity across snapshot dates. Names, topology, contested borders and large changes can cause gaps, overlaps or distortions. Snapshots end in 2010. The year display skips year zero.
 
 ## Add data
 
@@ -47,3 +47,9 @@ The static application needs no Python installation. To regenerate the three dat
 3. [The July NASA reference image](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/july/world.topo.bathy.200407.3x5400x2700.jpg) as nasa.jpg.
 
 The upstream datasets can change. Keep the original inputs for repeatable builds.
+
+### Political identity and borders
+
+Political changes can be dated separately in `politicalChanges` in morph.js. Try 1932 → 1933 in Germany. The outlines stay fixed as the label and color change. The 1930 and 1938 source maps both call the state Germany. The atlas holds the earlier German, East Prussian, Austrian and Czechoslovak outlines until the transition into 1938, when [Nazi Germany annexed Austria](https://encyclopedia.ushmm.org/content/en/article/anschluss). It holds the German 1938 outline until the transition to the 1945 occupation map. This simplification omits intervening wartime territorial changes.
+
+Elsewhere, matching footprints under different names get a color transition when a unique match is found. Small differences within map precision are ignored. These heuristics cannot identify all regime changes, especially when names and territory change together.

@@ -156,8 +156,8 @@ function change(v, animate = false) {
   animateBorders(n, animate)
   config.value = year = n
   if (before !== ancient()) {
+    blendGeology()
     renderLayers()
-    home()
   }
   detail.hidden = true
   draw()
@@ -205,6 +205,8 @@ function home() {
 }
 function switchTo(m) {
   stop()
+  cancelAnimationFrame(transitionFrame)
+  uniforms.progress.value = 1
   mode = m
   config = configs[m]
   document.querySelectorAll('nav button').forEach((b) => {
@@ -409,7 +411,7 @@ function showFeature(f) {
 }
 function showArea(a) {
   inspect(
-    a.name,
+    a.displayName,
     boundaryCaption(),
     'Historical Basemaps · ' +
       (a.precision < 3 ? 'Approximate extent with softened edges.' : 'Generalized outline.') +
@@ -432,8 +434,10 @@ canvas.onpointerup = (e) => {
   if (hit) return showFeature(hit.f)
   let p = invert(x, y)
   if (p) {
-    let a = regions.find((a) =>
-      ink.isPointInPath(a.path, ((p[0] + 180) * W) / 360, ((90 - p[1]) * W) / 360, 'evenodd'),
+    let a = regions.find(
+      (a) =>
+        a.alpha > 0.1 &&
+        ink.isPointInPath(a.path, ((p[0] + 180) * W) / 360, ((90 - p[1]) * W) / 360, 'evenodd'),
     )
     if (a) showArea(a)
   }
@@ -529,6 +533,16 @@ $('#search').onclick = () => {
         showFeature(f)
       })
     }
+    if (q && 'nazi germany'.includes(q))
+      row('Nazi Germany', '1933 CE', () => {
+        layers.borders = true
+        switchTo('human')
+        lon = 12
+        lat = 51
+        zoom = 5
+        change(1933)
+        showArea(regions.find((a) => a.name === 'Germany'))
+      })
     const seen = new Set()
     for (let t of [...years].sort(
       (a, b) => Math.abs(a - configs.human.value) - Math.abs(b - configs.human.value),
@@ -565,6 +579,7 @@ $('#search').onclick = () => {
       row('Pangaea', '200 Ma', () => {
         switchTo('deep')
         change(-200000000)
+        home()
       })
     if (!results.children.length) results.textContent = 'No matches in this collection.'
   }

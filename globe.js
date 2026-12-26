@@ -47,7 +47,31 @@ function ancient() {
   return mode === 'deep' && year < -100000
 }
 const depthTexture = (src) => new THREE.TextureLoader().load(src, () => draw())
+const previousMap = map.cloneNode()
+const previousTexture = new THREE.CanvasTexture(previousMap)
+let transitionFrame
+function blendGeology() {
+  cancelAnimationFrame(transitionFrame)
+  uniforms.progress.value = 1
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const prev = previousMap.getContext('2d')
+  prev.clearRect(0, 0, W, H)
+  prev.drawImage(map, 0, 0)
+  previousTexture.needsUpdate = true
+  uniforms.previousDrop.value = uniforms.drop.value
+  uniforms.progress.value = 0
+  const start = performance.now()
+  function blend(now) {
+    uniforms.progress.value = clamp((now - start) / 380, 0, 1)
+    draw()
+    if (uniforms.progress.value < 1) transitionFrame = requestAnimationFrame(blend)
+  }
+  transitionFrame = requestAnimationFrame(blend)
+}
 const uniforms = {
+  previousAtlas: { value: previousTexture },
+  previousDrop: { value: 0 },
+  progress: { value: 1 },
   depthMap: { value: depthTexture(worldDepth) },
   north: { value: depthTexture(northDepth) },
   drop: { value: 0 },
@@ -67,22 +91,13 @@ scene.add(
       transparent: true,
       vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader: `
- uniform sampler2D atlas,earth,depthMap,north; uniform float drop;
+ uniform sampler2D atlas,earth,depthMap,north,previousAtlas; uniform float drop,previousDrop,progress;
  uniform vec2 center,angle;
  uniform float radius;
  uniform bool natural,deep;
- void main(){
-   vec2 p=(gl_FragCoord.xy-center)/radius;
-   float d=length(p);
-   if(d>1.){
-     float glow=.46*exp(-65.*(d-1.))+.16*exp(-12.*(d-1.));
-     gl_FragColor=vec4(.25,.57,.97,glow*(.8+.35*p.y));return;
-   }
-   vec3 n=vec3(p,sqrt(max(0.,1.-d*d)));
-   float s=sin(angle.y),c=cos(angle.y);
-   vec2 uv=vec2(fract(.5+(angle.x+atan(p.x,n.z*c-p.y*s))/6.2831853),.5+asin(clamp(p.y*c+n.z*s,-1.,1.))/3.14159265);
+ vec3 surface(vec2 uv,vec4 layer,bool deep,float drop){
    vec3 t=texture2D(earth,uv,-.65).rgb;
-   vec4 layer=texture2D(atlas,uv,-.6);
+
    float water=smoothstep(.01,.13,t.b-t.r);
    vec3 ocean=vec3(.025,.105,.195)+t*vec3(.39,.55,.47);
    vec3 land=mix(t,vec3(dot(t,vec3(.32,.54,.14))),.25)*1.12+.035;
@@ -97,7 +112,23 @@ scene.add(
  base=mix(base,shelf,exposed);
  }
  if(deep)base=vec3(.04,.16,.26);
-   vec3 col=mix(base,layer.rgb,layer.a);
+   return mix(base,layer.rgb,layer.a);
+ }
+ void main(){
+   vec2 p=(gl_FragCoord.xy-center)/radius;
+   float d=length(p);
+   if(d>1.){
+     float glow=.46*exp(-65.*(d-1.))+.16*exp(-12.*(d-1.));
+     gl_FragColor=vec4(.25,.57,.97,glow*(.8+.35*p.y));return;
+   }
+   vec3 n=vec3(p,sqrt(max(0.,1.-d*d)));
+   float s=sin(angle.y),c=cos(angle.y);
+   vec2 uv=vec2(fract(.5+(angle.x+atan(p.x,n.z*c-p.y*s))/6.2831853),.5+asin(clamp(p.y*c+n.z*s,-1.,1.))/3.14159265);
+   vec3 col=surface(uv,texture2D(atlas,uv,-.6),deep,drop);
+   if(progress<1.){
+    vec3 old=surface(uv,texture2D(previousAtlas,uv,-.6),!deep,previousDrop);
+    col=mix(old,col,smoothstep(0.,1.,progress));
+   }
    float light=dot(n,normalize(vec3(-.43,.52,.94)));
    col*=.55+.58*smoothstep(-.46,.86,light);
    col+=vec3(.25,.56,.94)*pow(1.-n.z,3.)*(.75+.32*p.y);
@@ -124,19 +155,28 @@ function polygon(rings) {
   }
   return path
 }
-function paint(path, color, opacity, soft = false) {
+function paint(path, color, opacity, soft = false, fade = 1) {
   ink.fillStyle = ink.strokeStyle = color
   ink.lineWidth = 1
+  ink.globalAlpha = opacity * fade
+  ink.fill(path, 'evenodd')
   if (soft) {
     ink.shadowColor = color
     ink.shadowBlur = 7
   }
-  ink.globalAlpha = opacity
-  ink.fill(path, 'evenodd')
-  ink.shadowBlur = 0
-  ink.globalAlpha = Math.min(0.94, opacity * 2.7)
+  ink.globalAlpha = Math.min(0.94, opacity * 2.7) * fade
   ink.stroke(path)
+  ink.shadowBlur = 0
   ink.globalAlpha = 1
+}
+function zoneColor(name) {
+  let hash = 0
+  for (const c of name) hash = (hash * 31 + c.charCodeAt(0)) >>> 0
+  return name === 'Roman Empire'
+    ? '#ff785e'
+    : name === 'Parthian Empire'
+      ? '#efb753'
+      : palette[hash % palette.length]
 }
 function updateMap() {
   snapshot =
@@ -155,15 +195,20 @@ function updateMap() {
   regions = []
   ink.clearRect(0, 0, W, H)
   if (mode === 'human' && layers.borders) {
-    for (const [name, precision, point, parts, alpha = 1] of interpolateRegions(shown)) {
-      let hash = 0
-      for (const c of name) hash = (hash * 31 + c.charCodeAt(0)) >>> 0
-      const color =
-        name === 'Roman Empire'
-          ? '#ff785e'
-          : name === 'Parthian Empire'
-            ? '#efb753'
-            : palette[hash % palette.length]
+    for (const [
+      name,
+      precision,
+      point,
+      parts,
+      alpha = 1,
+      primary = true,
+      successor,
+      fraction,
+    ] of interpolateRegions(shown)) {
+      const base = zoneColor(name)
+      const style = appearance(name, shown, base)
+      const color = successor ? mixColor(base, zoneColor(successor), fraction) : style.color
+      const displayName = successor && fraction >= 0.5 ? successor : style.label
       const path = new Path2D()
       for (const rings of parts) path.addPath(polygon(rings))
       const culture =
@@ -171,14 +216,8 @@ function updateMap() {
           name,
         )
       const major = /Roman Empire|Parthian Empire|^Han$/.test(name)
-      paint(
-        path,
-        color,
-        alpha * (culture ? 0.075 : major ? 0.55 : 0.31),
-        precision < 3 && !culture && Number.isInteger(shown) && boundaries[shown],
-      )
-      if (alpha < 0.45) continue
-      regions.push({ name, point, path, color, culture, major, precision })
+      paint(path, color, culture ? 0.075 : major ? 0.55 : 0.31, precision < 3 && !culture, alpha)
+      regions.push({ name, displayName, point, path, color, culture, major, precision, alpha, primary })
     }
   }
   if (ancient() && layers.land) {
@@ -319,12 +358,13 @@ function draw() {
       hits.push({ x, y, f })
     }
     for (const area of regions
-      .filter((a) => a.major)
+      .filter((a) => a.major && a.primary)
       .sort((a, b) => Number(b.name === 'Roman Empire') - Number(a.name === 'Roman Empire'))) {
       let [x, y, z] = project(area.name === 'Roman Empire' && snapshot === 100 ? [14, 35] : area.point)
+      ctx.globalAlpha = area.alpha
       if (z > 0.38 && layers.labels)
         label(
-          area.name.toUpperCase(),
+          area.displayName.toUpperCase(),
           x,
           y,
           r < 225 ? 'bold 10px Georgia' : 'bold 12px Georgia',
@@ -332,16 +372,21 @@ function draw() {
           r < 225 ? 1 : 1.75,
         )
     }
+    ctx.globalAlpha = 1
     for (let { f, x, y } of hits) {
       if (layers.labels) label(f.name, x, y - 14, '500 12px sans-serif', '#fff7e6', 0.2)
     }
     if (layers.labels)
       for (let a of regions) {
-        if (a.major || a.culture || a.name.length > 26 || (r < 360 && a.name.length > 10)) continue
+        if (!a.primary || a.major || a.culture || a.name.length > 26 || (r < 360 && a.name.length > 10))
+          continue
         let [x, y, z] = project(a.point)
-        if (z > 0.48 && r > 230) label(a.name.toUpperCase(), x, y, '11px Georgia', '#ffefd7', 1.45)
+        ctx.globalAlpha = a.alpha
+        if (z > 0.48 && r > 230)
+          label(a.displayName.toUpperCase(), x, y, '11px Georgia', '#ffefd7', 1.45)
       }
   }
+  ctx.globalAlpha = 1
   if (mode === 'deep' && !ancient() && layers.labels && zoom > 3) {
     for (const [name, x, y] of [
       ['Britain', -3, 55],
