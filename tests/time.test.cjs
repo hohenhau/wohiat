@@ -98,3 +98,22 @@ test('a renamed area with reordered vertices keeps one stationary shape', () => 
   assert.equal(rows[0][6], 'New')
   assert.equal(rows[0][3][0][0], ring)
 })
+test('Rome changes color at the Augustan settlement while ordinary elections leave US colors alone', () => {
+  const api = vm.runInNewContext(
+    fs.readFileSync(__dirname + '/../data/boundaries.js', 'utf8') +
+      'const years=[-100,-1];' +
+      fs.readFileSync(__dirname + '/../morph.js', 'utf8') +
+      '\n;({interpolateRegions,appearance,polityKey})',
+  )
+  const roman = (v) => api.interpolateRegions(v).filter((e) => api.polityKey(e[0]) === 'Rome')
+  assert.ok(roman(-28).length)
+  assert.deepEqual(roman(-28), roman(-27))
+  const style = (v) => api.appearance('Roman Republic', v, '#123abc')
+  assert.equal(style(-44).label, 'Roman Republic')
+  assert.equal(style(-27).label, 'Roman Empire')
+  assert.notEqual(style(-28).color, style(-27).color)
+  assert.deepEqual(
+    api.appearance('United States', 1932, '#123abc'),
+    api.appearance('United States', 1933, '#123abc'),
+  )
+})

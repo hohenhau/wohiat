@@ -127,15 +127,26 @@ function boundaryCaption() {
   return a === b ? 'Boundary map · ' + format(a) : 'Interpolated · ' + format(a) + ' – ' + format(b)
 }
 // A political change has its own date, independent of geometry snapshots.
+// A source label can change without a constitutional change.
+function polityKey(name) {
+  return ['Rome', 'Roman Republic', 'Roman Empire'].includes(name) ? 'Rome' : name
+}
 const politicalChanges = [
+  { zone: 'Rome', start: -27, end: 300, label: 'Roman Empire', color: '#ff785e' },
   { zone: 'Germany', start: 1933, end: 1945, label: 'Nazi Germany', color: '#b95960' },
   { zone: 'East Prussia', start: 1933, end: 1945, label: 'East Prussia', color: '#b95960' },
 ]
 function appearance(zone, v, base) {
+  const key = polityKey(zone)
+  if (key === 'Rome') {
+    zone = 'Rome'
+    base = '#ad93df'
+  }
+  const ordinaryLabel = key === 'Rome' ? 'Roman Republic' : zone
   const era = politicalChanges.find((e) => e.zone === zone && v > e.start - 1 && v < e.end)
-  if (!era) return { label: zone, color: base }
+  if (!era) return { label: ordinaryLabel, color: base }
   return {
-    label: v >= era.start ? era.label : zone,
+    label: v >= era.start ? era.label : ordinaryLabel,
     color: mixColor(base, era.color, Math.min(1, v - era.start + 1)),
   }
 }
@@ -154,6 +165,10 @@ function mixColor(a, b, t) {
 // Keep Central European geometry fixed until the 1938 territorial changes.
 // The next available German occupation map is dated 1945.
 function territorialFraction(name, a, b, v) {
+  // Reserve the 28–27 BCE step for the political transition alone.
+  if (polityKey(name) === 'Rome' && a === -100 && b === -1) {
+    return (v - a - Math.min(1, Math.max(0, v + 28))) / (b - a - 1)
+  }
   if (
     a === 1930 &&
     b === 1938 &&
@@ -172,8 +187,9 @@ function interpolateRegions(v) {
     for (const date of [a, b])
       for (const entry of boundaries[date]) {
         const [name, , , parts] = entry
-        if (!names.has(name)) names.set(name, { entry, from: [], to: [] })
-        names.get(name)[date === a ? 'from' : 'to'].push(...parts.flat())
+        const key = polityKey(name)
+        if (!names.has(key)) names.set(key, { entry, from: [], to: [] })
+        names.get(key)[date === a ? 'from' : 'to'].push(...parts.flat())
       }
     // A one-to-one rename with the same footprint needs one fill, not two overlapping fades.
     const incoming = [...names.values()].filter((z) => !z.from.length)
@@ -181,7 +197,7 @@ function interpolateRegions(v) {
       if (old.to.length) continue
       const candidates = incoming.filter(
         (next) =>
-          names.has(next.entry[0]) &&
+          names.has(polityKey(next.entry[0])) &&
           next.to.length === old.from.length &&
           old.from.every((ring, i) => sameFootprint(describe(ring), describe(next.to[i]))),
       )
@@ -189,7 +205,7 @@ function interpolateRegions(v) {
       const next = candidates[0]
       old.to = old.from
       old.successor = next.entry[0]
-      names.delete(old.successor)
+      names.delete(polityKey(old.successor))
     }
     morphs = Array.from(names.values(), ({ entry, from, to, successor }) => ({
       successor,

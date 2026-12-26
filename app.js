@@ -413,7 +413,10 @@ function showArea(a) {
   inspect(
     a.displayName,
     boundaryCaption(),
-    'Historical Basemaps · ' +
+    (polityKey(a.name) === 'Rome'
+      ? 'Julius Caesar was assassinated in 44 BCE. The atlas marks the start of imperial rule in 27 BCE, when the Senate gave Octavian the title Augustus. '
+      : '') +
+      'Historical Basemaps · ' +
       (a.precision < 3 ? 'Approximate extent with softened edges.' : 'Generalized outline.') +
       ' The selected year is ' +
       format(year) +
@@ -533,6 +536,16 @@ $('#search').onclick = () => {
         showFeature(f)
       })
     }
+    if (q && 'augustus roman republic roman empire rome'.includes(q))
+      row('Augustus · Rome becomes an empire', '27 BCE', () => {
+        layers.borders = true
+        switchTo('human')
+        lon = 15
+        lat = 39
+        zoom = 2.2
+        change(-27)
+        showArea(regions.find((a) => polityKey(a.name) === 'Rome'))
+      })
     if (q && 'nazi germany'.includes(q))
       row('Nazi Germany', '1933 CE', () => {
         layers.borders = true

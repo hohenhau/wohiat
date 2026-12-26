@@ -215,7 +215,7 @@ function updateMap() {
         /hunter|gather|tribe|forest|paleo|mesolithic|neolithic|australian|pastoral|taiga|shellfish|finn[o]|pampas|plain bison/i.test(
           name,
         )
-      const major = /Roman Empire|Parthian Empire|^Han$/.test(name)
+      const major = polityKey(name) === 'Rome' || /Roman Empire|Parthian Empire|^Han$/.test(name)
       paint(path, color, culture ? 0.075 : major ? 0.55 : 0.31, precision < 3 && !culture, alpha)
       regions.push({ name, displayName, point, path, color, culture, major, precision, alpha, primary })
     }
@@ -360,7 +360,9 @@ function draw() {
     for (const area of regions
       .filter((a) => a.major && a.primary)
       .sort((a, b) => Number(b.name === 'Roman Empire') - Number(a.name === 'Roman Empire'))) {
-      let [x, y, z] = project(area.name === 'Roman Empire' && snapshot === 100 ? [14, 35] : area.point)
+      let [x, y, z] = project(
+        polityKey(area.name) === 'Rome' && shown >= -100 && shown <= 100 ? [14, 35] : area.point,
+      )
       ctx.globalAlpha = area.alpha
       if (z > 0.38 && layers.labels)
         label(
