@@ -32,9 +32,8 @@
         <div>wohiat<small>World Historic Atlas</small></div>
       </div>
       <nav class="panel">
-        <button data-mode="deep"><i>mountain</i>Deep time</button
-        ><button data-mode="ice"><i>snow</i>Ice age</button
-        ><button data-mode="human"><i>temple</i>Human history</button>
+        <button data-mode="deep"><i>mountain</i>Geological Time</button
+        ><button data-mode="human"><i>temple</i>Human Epoch</button>
       </nav>
       <div class="actions">
         <button class="panel" title="Search atlas (/)" id="search"><i>search</i></button
@@ -62,9 +61,13 @@
           ><button id="speed" title="Playback speed">1×</button>
         </div>
         <div>
-          <button id="prev" title="Step back"><i>left</i></button
+          <button class="jump" data-jump="-100" title="Back 100 years"></button
+          ><button class="jump" data-jump="-10" title="Back 10 years"></button
+          ><button id="prev" title="Step back"><i>left</i></button
           ><button id="date" title="Go to date"></button
-          ><button id="next" title="Step forward"><i>right</i></button>
+          ><button id="next" title="Step forward"><i>right</i></button
+          ><button class="jump" data-jump="10" title="Forward 10 years"></button
+          ><button class="jump" data-jump="100" title="Forward 100 years"></button>
         </div>
         <div>
           <button id="less" title="Widen time range"><i>minus</i></button><span id="scale"></span
@@ -82,6 +85,9 @@
     <script src="data/boundaries.js"></script>
     <script src="data/plates.js"></script>
     <script src="features.js"></script>
+    <script src="time.js"></script>
+    <script src="data/depth.js"></script>
+    <script src="morph.js"></script>
     <script src="globe.js"></script>
     <script src="app.js"></script>
   </body>

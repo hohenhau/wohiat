@@ -24,7 +24,7 @@ let layers = {
   labels: true,
 }
 const map = document.createElement('canvas'),
-  W = (map.width = 4096),
+  W = (map.width = 2048),
   H = (map.height = W / 2),
   ink = map.getContext('2d')
 const canvas = $('#overlay'),
@@ -43,7 +43,14 @@ const scene = new THREE.Scene(),
 camera.position.z = 1
 const texture = new THREE.CanvasTexture(map)
 const earth = new THREE.TextureLoader().load(earthImage, () => draw())
+function ancient() {
+  return mode === 'deep' && year < -100000
+}
+const depthTexture = (src) => new THREE.TextureLoader().load(src, () => draw())
 const uniforms = {
+  depthMap: { value: depthTexture(worldDepth) },
+  north: { value: depthTexture(northDepth) },
+  drop: { value: 0 },
   atlas: { value: texture },
   earth: { value: earth },
   center: { value: new THREE.Vector2() },
@@ -60,7 +67,7 @@ scene.add(
       transparent: true,
       vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader: `
- uniform sampler2D atlas,earth;
+ uniform sampler2D atlas,earth,depthMap,north; uniform float drop;
  uniform vec2 center,angle;
  uniform float radius;
  uniform bool natural,deep;
@@ -80,7 +87,16 @@ scene.add(
    vec3 ocean=vec3(.025,.105,.195)+t*vec3(.39,.55,.47);
    vec3 land=mix(t,vec3(dot(t,vec3(.32,.54,.14))),.25)*1.12+.035;
    vec3 base=natural?mix(land,ocean,water):vec3(.09,.17,.24);
-   if(deep)base=vec3(.04,.16,.26);
+   if(drop>0.){
+ float depth=texture2D(depthMap,uv).r*255.;
+ float lat=(uv.y-.5)*3.14159265;
+ vec2 region=vec2((uv.x*256.-119.)/18.,1.-(128.*(1.-log(tan(.7853981634+lat*.5))/3.14159265)-74.)/16.);
+ if(all(greaterThan(region,vec2(0.)))&&all(lessThan(region,vec2(1.)))) depth=texture2D(north,region).r*255.;
+ float exposed=smoothstep(.0,1.,depth)*(1.-smoothstep(drop-1.,drop+1.,depth));
+ vec3 shelf=mix(vec3(.76,.67,.40),vec3(.39,.50,.30),clamp((drop-depth)/40.,0.,1.));
+ base=mix(base,shelf,exposed);
+ }
+ if(deep)base=vec3(.04,.16,.26);
    vec3 col=mix(base,layer.rgb,layer.a);
    float light=dot(n,normalize(vec3(-.43,.52,.94)));
    col*=.55+.58*smoothstep(-.46,.86,light);
@@ -110,10 +126,10 @@ function polygon(rings) {
 }
 function paint(path, color, opacity, soft = false) {
   ink.fillStyle = ink.strokeStyle = color
-  ink.lineWidth = 1.6
+  ink.lineWidth = 1
   if (soft) {
     ink.shadowColor = color
-    ink.shadowBlur = 14
+    ink.shadowBlur = 7
   }
   ink.globalAlpha = opacity
   ink.fill(path, 'evenodd')
@@ -126,16 +142,20 @@ function updateMap() {
   snapshot =
     mode === 'human'
       ? years.reduce((a, b) => (Math.abs(year - b) < Math.abs(year - a) ? b : a))
-      : mode === 'deep'
-        ? Math.round(-year / 10) * 10
+      : ancient()
+        ? Math.round(-year / 1e7) * 10
         : year
-  let key = [mode, snapshot, JSON.stringify(layers)].join()
+  let key = [
+    mode,
+    mode === 'human' ? shown : ancient() ? snapshot : Math.round(year / 100),
+    JSON.stringify(layers),
+  ].join()
   if (key === lastKey) return
   lastKey = key
   regions = []
   ink.clearRect(0, 0, W, H)
   if (mode === 'human' && layers.borders) {
-    for (const [name, precision, point, parts] of boundaries[snapshot]) {
+    for (const [name, precision, point, parts, alpha = 1] of interpolateRegions(shown)) {
       let hash = 0
       for (const c of name) hash = (hash * 31 + c.charCodeAt(0)) >>> 0
       const color =
@@ -151,26 +171,29 @@ function updateMap() {
           name,
         )
       const major = /Roman Empire|Parthian Empire|^Han$/.test(name)
-      paint(path, color, culture ? 0.075 : major ? 0.55 : 0.31, precision < 3 && !culture)
+      paint(
+        path,
+        color,
+        alpha * (culture ? 0.075 : major ? 0.55 : 0.31),
+        precision < 3 && !culture && Number.isInteger(shown) && boundaries[shown],
+      )
+      if (alpha < 0.45) continue
       regions.push({ name, point, path, color, culture, major, precision })
     }
   }
-  if (mode === 'deep' && layers.land) {
+  if (ancient() && layers.land) {
     const path = new Path2D()
     for (const rings of plates[snapshot]) path.addPath(polygon(rings))
     ink.fillStyle = '#779876'
     ink.fill(path)
     ink.strokeStyle = '#c2d6ac'
-    ink.lineWidth = 1.5
+    ink.lineWidth = 0.9
     ink.stroke(path)
   }
-  if (mode === 'ice') {
+  if (mode === 'deep' && !ancient()) {
     const peak = clamp(1 - Math.abs(year + 21000) / (year < -21000 ? 110000 : 15000), 0, 1)
     if (peak > 0)
-      for (const [group, color, visible] of [
-        [shelves, '#c7ab71', layers.shelf],
-        [iceFields, '#cff4ff', layers.ice],
-      ]) {
+      for (const [group, color, visible] of [[iceFields, '#cff4ff', layers.ice]]) {
         if (!visible) continue
         for (const ring of group) {
           let avg = ring.reduce((a, p) => [a[0] + p[0] / ring.length, a[1] + p[1] / ring.length], [0, 0])
@@ -186,7 +209,7 @@ function updateMap() {
   }
   if (layers.grid) {
     ink.strokeStyle = '#d2eaff44'
-    ink.lineWidth = 1.3
+    ink.lineWidth = 0.7
     ink.beginPath()
     for (let i = 0; i < 24; i++) {
       let a = (W * i) / 24
@@ -231,7 +254,8 @@ function draw() {
   uniforms.angle.value.set(lon * rad, lat * rad)
   uniforms.radius.value = r * dpr
   uniforms.natural.value = layers.terrain
-  uniforms.deep.value = mode === 'deep'
+  uniforms.deep.value = ancient()
+  uniforms.drop.value = mode === 'deep' && !ancient() && layers.shelf ? seaDrop(-year) : 0
   renderer.render(scene, camera)
   ctx.clearRect(0, 0, innerWidth, innerHeight)
   hits = []
@@ -318,7 +342,17 @@ function draw() {
         if (z > 0.48 && r > 230) label(a.name.toUpperCase(), x, y, '11px Georgia', '#ffefd7', 1.45)
       }
   }
-  if (layers.labels && mode !== 'deep') {
+  if (mode === 'deep' && !ancient() && layers.labels && zoom > 3) {
+    for (const [name, x, y] of [
+      ['Britain', -3, 55],
+      ['Continental Europe', 6, 50],
+      [year <= -8750 && layers.shelf ? 'Doggerland' : 'North Sea', 3, 53.8],
+    ]) {
+      const [u, v, z] = project([x, y])
+      if (z > 0) label(name, u, v, 'italic 16px Georgia', '#fff3d4', 1)
+    }
+  }
+  if (layers.labels && !ancient()) {
     for (let [name, x, y] of [
       ['Atlantic Ocean', -32, 14],
       ['Indian Ocean', 69, -15],

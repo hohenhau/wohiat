@@ -189,7 +189,7 @@ person('General', 'Alexander the Great', -323, [
   [73.7, 32.8, -326],
   [44.42, 32.54, -323],
 ])
-// Illustrative peak ice and exposed shelf outlines. Used only in Ice age mode.
+// Illustrative peak ice outlines for the recent geological view.
 const iceFields = [
   [
     [-152, 62],
@@ -231,42 +231,5 @@ const iceFields = [
     [-68, -53],
     [-72, -55],
     [-76, -48],
-  ],
-]
-const shelves = [
-  [
-    [-180, 70],
-    [-163, 67],
-    [-157, 59],
-    [-171, 55],
-    [-180, 57],
-  ],
-  [
-    [180, 70],
-    [166, 68],
-    [165, 61],
-    [180, 57],
-  ],
-  [
-    [1, 51],
-    [8, 54],
-    [9, 57],
-    [1, 57],
-    [-2, 54],
-  ],
-  [
-    [101, 10],
-    [109, 9],
-    [119, 5],
-    [115, -7],
-    [105, -7],
-    [100, 1],
-  ],
-  [
-    [133, -11],
-    [139, -4],
-    [148, -8],
-    [144, -16],
-    [138, -18],
   ],
 ]

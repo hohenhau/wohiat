@@ -43,23 +43,14 @@ const configs = {
     home: [26, 32],
     list: ['terrain', 'borders', 'cities', 'events', 'wars', 'people', 'labels', 'grid'],
   },
-  ice: {
-    start: -100000,
-    end: 0,
-    value: -21000,
-    steps: [100, 500, 1000, 2000, 5000, 10000, 20000],
-    level: 4,
-    home: [-56, 60],
-    list: ['terrain', 'ice', 'shelf', 'labels', 'grid'],
-  },
   deep: {
-    start: -250,
+    start: -250000000,
     end: 0,
-    value: -200,
-    steps: [10, 20, 50],
-    level: 1,
-    home: [12, 5],
-    list: ['land', 'grid'],
+    value: -12000,
+    steps: [0.25, 0.5, 1, 2, 5],
+    level: 2,
+    home: [2, 53],
+    list: ['terrain', 'shelf', 'ice', 'labels', 'grid'],
   },
 }
 const titles = {
@@ -73,7 +64,7 @@ const titles = {
   grid: ['Grid', 'grid', '#9aaec3'],
   land: ['Continents', 'mountain', '#94cba4'],
   ice: ['Ice sheets', 'snow', '#b8e3ff'],
-  shelf: ['Land bridges', 'borders', '#e3c293'],
+  shelf: ['Sea level', 'borders', '#e3c293'],
 }
 let config = configs.human,
   step,
@@ -84,11 +75,13 @@ const ruler = $('#ruler'),
   dialog = $('dialog'),
   detail = $('#detail')
 function format(v, m = mode) {
-  if (m !== 'human' && !v) return 'Present'
-  return (
-    Math.abs(v).toLocaleString('en-US') +
-    (m === 'deep' ? ' Ma' : m === 'ice' ? ' BP' : v < 0 ? ' BCE' : ' CE')
-  )
+  if (m === 'deep')
+    return !v
+      ? 'Present'
+      : Math.abs(v) >= 1000000
+        ? +(Math.abs(v) / 1e6).toFixed(2) + ' Ma'
+        : Math.abs(Math.round(v)).toLocaleString('en-US') + ' BP'
+  return Math.abs(v).toLocaleString('en-US') + (v < 0 ? ' BCE' : ' CE')
 }
 function timeline() {
   step = config.steps[config.level]
@@ -99,19 +92,20 @@ function timeline() {
   ruler.height = h * dpr
   g.scale(dpr, dpr)
   tick = Math.max(88, w / 12)
-  const x = (v) => w / 2 + ((v - year) * tick) / step
+  const position = mode === 'deep' ? geoConvert(year) : year
+  const x = (v) => w / 2 + ((v - position) * tick) / step
   g.font = '12px sans-serif'
   g.textAlign = 'center'
-  let count = step === 1 || mode === 'deep' ? 1 : step % 10 ? 5 : 10
-  for (let v = Math.floor((year - (w * step) / tick / 2) / step) * step; x(v) < w; v += step) {
+  let count = mode === 'deep' ? 10 : step === 1 ? 1 : step % 10 ? 5 : 10
+  for (let v = Math.floor((position - (w * step) / tick / 2) / step) * step; x(v) < w; v += step) {
     for (let j = 0; j < count; j++) {
       let a = v + (j * step) / count
-      if (a < config.start || a > config.end) continue
+      if (a < (mode === 'deep' ? geoConvert(config.start) : config.start) || a > config.end) continue
       g.fillStyle = j ? '#516071' : '#a2adbd'
       g.fillRect(x(a), 7, 1, j ? (j === 5 ? 17 : 10) : 25)
     }
     if (
-      v < config.start ||
+      v < (mode === 'deep' ? geoConvert(config.start) : config.start) ||
       v > config.end ||
       x(v) < 36 ||
       x(v) > w - 36 ||
@@ -120,7 +114,7 @@ function timeline() {
       continue
     g.fillStyle = '#bdc7d5'
     g.fillText(
-      !v && mode === 'human' ? '1 CE' : format(v),
+      !v && mode === 'human' ? '1 CE' : format(mode === 'deep' ? geoConvert(v, true) : v),
       x(!v && mode === 'human' ? 1 : v),
       Math.min(54, h - 8),
     )
@@ -134,7 +128,7 @@ function timeline() {
   g.fill()
   $('#date').innerHTML = format(year).replace(/ (.+)/, ' <span>$1</span>')
   $('#scale').textContent =
-    step.toLocaleString('en-US') + (mode === 'deep' ? ' Ma' : step === 1 ? ' year' : ' years')
+    mode === 'deep' ? 'Scale' : step.toLocaleString('en-US') + (step === 1 ? ' year' : ' years')
   for (let [k, v] of Object.entries({
     min: config.start,
     max: config.end,
@@ -145,24 +139,50 @@ function timeline() {
   $('#source').textContent =
     mode === 'human'
       ? layers.borders
-        ? 'Boundary map · ' + format(snapshot)
+        ? boundaryCaption()
         : 'Modern terrain reference'
-      : mode === 'ice'
-        ? 'Illustrative ice & land bridges'
-        : 'GPlates · ' + format(snapshot)
+      : ancient()
+        ? 'GPlates · ' + format(-snapshot * 1e6)
+        : layers.shelf
+          ? 'Estimated sea level · ' + (-seaDrop(-year)).toFixed(1) + ' m'
+          : 'Modern terrain reference'
 }
-function change(v) {
-  let unit = mode === 'deep' ? 10 : mode === 'ice' ? 100 : 1
-  let n = clamp(Math.round(v / unit) * unit, config.start, config.end)
+function change(v, animate = false) {
+  let n = clamp(Math.round(v), config.start, config.end)
+  if (mode === 'deep')
+    n = n < -100000 ? Math.min(-100000, Math.round(n / 1e7) * 1e7) : Math.round(n / 10) * 10
   if (mode === 'human' && n === 0) n = v < 0 ? -1 : 1
+  let before = ancient()
+  animateBorders(n, animate)
   config.value = year = n
+  if (before !== ancient()) {
+    renderLayers()
+    home()
+  }
   detail.hidden = true
   draw()
   timeline()
 }
 function renderLayers() {
   $('#layers').replaceChildren()
-  for (let key of config.list) {
+  if (mode === 'deep') {
+    const b = document.createElement('button')
+    b.textContent = '↗  Doggerland'
+    b.style.color = 'var(--gold)'
+    b.onclick = () => {
+      stop()
+      layers.shelf = true
+      config.level = 2
+      change(-11000)
+      lon = 2
+      lat = 53
+      zoom = 9
+      renderLayers()
+      draw()
+    }
+    $('#layers').append(b)
+  }
+  for (let key of ancient() ? ['land', 'grid'] : config.list) {
     const b = document.createElement('button'),
       [title, symbol, color] = titles[key]
     b.innerHTML = '<i style="color:' + color + '">' + icon(symbol) + '</i>' + title + '<b></b>'
@@ -178,8 +198,8 @@ function renderLayers() {
   }
 }
 function home() {
-  ;[lon, lat] = config.home
-  zoom = 1
+  ;[lon, lat] = ancient() ? [12, 5] : config.home
+  zoom = mode === 'deep' && !ancient() ? 6 : 1
   detail.hidden = true
   draw()
 }
@@ -191,8 +211,10 @@ function switchTo(m) {
     b.classList.toggle('active', b.dataset.mode === m)
     b.setAttribute('aria-pressed', b.dataset.mode === m)
   })
-  renderLayers()
   year = config.value
+  animateBorders(year, false)
+  document.body.classList.toggle('geological', mode === 'deep')
+  renderLayers()
   home()
   timeline()
 }
@@ -222,15 +244,16 @@ function stop() {
 }
 function play() {
   if (timer) return stop()
-  if (year === config.end) change(config.start)
+  if (year === config.end) change(mode === 'deep' ? -21000 : config.start)
   $('#play i').innerHTML = icon('pause')
   $('#play').setAttribute('aria-label', 'Pause timeline')
   timer = setInterval(
     () => {
-      change(year + (mode === 'deep' ? 10 : Math.max(mode === 'ice' ? 100 : 1, Math.round(step / 10))))
+      if (mode === 'deep') advanceGeo(1)
+      else change(shiftYear(year, Math.max(1, Math.round(step / 10))), true)
       if (year === config.end) stop()
     },
-    (mode === 'deep' ? 1000 : 240) / speed,
+    (ancient() ? 680 : 240) / speed,
   )
 }
 $('#play').onclick = play
@@ -242,12 +265,63 @@ $('#speed').onclick = () => {
     play()
   }
 }
+function advanceGeo(dir) {
+  let bp = -year
+  const amount =
+    bp > 100000 || (bp === 100000 && dir < 0)
+      ? 1e7
+      : bp > 20000 || (bp === 20000 && dir < 0)
+        ? 1000
+        : bp > 10000 || (bp === 10000 && dir < 0)
+          ? 100
+          : 10
+  change(amount === 1e7 && bp === 1e7 && dir > 0 ? -100000 : year + dir * amount)
+}
 function advance(dir) {
   stop()
-  change(
-    mode === 'human' && year === -dir
-      ? dir
-      : year + dir * (mode === 'deep' ? 10 : mode === 'ice' ? 100 : 1),
+  if (mode === 'deep') advanceGeo(dir)
+  else change(shiftYear(year, dir), true)
+}
+for (const button of document.querySelectorAll('.jump')) {
+  const delta = Number(button.dataset.jump)
+  button.innerHTML = ('<i>' + icon(delta < 0 ? 'left' : 'right') + '</i>').repeat(
+    Math.abs(delta) === 10 ? 2 : 3,
+  )
+  button.onclick = () => advance(delta)
+}
+function moveRuler(origin, by) {
+  if (mode === 'human') change(shiftYear(origin, Math.round(by)), true)
+  else change(geoConvert(Math.min(0, geoConvert(origin) + by), true))
+}
+for (const button of document.querySelectorAll('#prev,#next,.jump')) {
+  const delta = Number(button.dataset.jump) || (button.id === 'prev' ? -1 : 1)
+  let delay,
+    repeat,
+    held = false
+  function release() {
+    clearTimeout(delay)
+    clearInterval(repeat)
+  }
+  button.onpointerdown = (e) => {
+    if (e.button !== 0) return
+    held = false
+    button.setPointerCapture(e.pointerId)
+    delay = setTimeout(() => {
+      held = true
+      advance(delta)
+      repeat = setInterval(() => advance(delta), 350)
+    }, 420)
+  }
+  button.onpointerup = button.onpointercancel = button.onlostpointercapture = release
+  button.addEventListener(
+    'click',
+    (e) => {
+      if (held && e.detail) {
+        e.stopImmediatePropagation()
+        held = false
+      }
+    },
+    true,
   )
 }
 $('#next').onclick = () => advance(1)
@@ -259,11 +333,11 @@ ruler.onpointerdown = (e) => {
   scrub = [year, e.clientX]
 }
 ruler.onpointermove = (e) => {
-  if (scrub) change(scrub[0] + ((scrub[1] - e.clientX) * step) / tick)
+  if (scrub) moveRuler(scrub[0], ((scrub[1] - e.clientX) * step) / tick)
 }
 ruler.onpointerup = (e) => {
   if (scrub && Math.abs(e.clientX - scrub[1]) < 4)
-    change(scrub[0] + ((e.clientX - innerWidth / 2) * step) / tick)
+    moveRuler(scrub[0], ((e.clientX - innerWidth / 2) * step) / tick)
   scrub = null
 }
 ruler.onpointercancel = () => (scrub = null)
@@ -273,8 +347,8 @@ $('footer').onwheel = (e) => {
   const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
   if (e.ctrlKey) scaleBy(Math.sign(d))
   else if (d) {
-    const amount = Math.max(mode === 'deep' ? 10 : mode === 'ice' ? 100 : 1, (Math.abs(d) * step) / tick)
-    change(mode === 'human' && year === 1 && d < 0 && amount < 1.5 ? -1 : year + Math.sign(d) * amount)
+    if (mode === 'deep') advanceGeo(Math.sign(d))
+    else moveRuler(year, Math.sign(d) * Math.max(1, (Math.abs(d) * step) / tick))
   }
 }
 canvas.onwheel = (e) => {
@@ -336,7 +410,7 @@ function showFeature(f) {
 function showArea(a) {
   inspect(
     a.name,
-    'Boundary map · ' + format(snapshot),
+    boundaryCaption(),
     'Historical Basemaps · ' +
       (a.precision < 3 ? 'Approximate extent with softened edges.' : 'Generalized outline.') +
       ' The selected year is ' +
@@ -378,10 +452,10 @@ $('#close').onclick = () => dialog.close()
 $('#info').onclick = $('#source').onclick = () =>
   modal(`
 <h2>World Historic Atlas</h2>
-<p>Drag the globe to rotate. Scroll or pinch to zoom. Drag or scroll the ruler to travel through time. Click the date to jump, or use the arrow keys to step.</p>
-<p><b>Human history</b> uses the nearest of 53 <a href="https://github.com/aourednik/historical-basemaps" target="_blank">Historical Basemaps</a> by André Ourednik and contributors (GPL-3.0). Tints distinguish regions and cultures. Soft edges suggest uncertainty. Dates outside the snapshots are approximate.</p>
-<p><b>Ice age</b> uses schematic outlines scaled around 21,000 years before present (BP). These are illustrative, not measurements.</p>
-<p><b>Deep time</b> shows present-day coastlines rotated at 10 million year intervals (Ma) using <a href="https://www.earthbyte.org/update-to-the-muller-et-al-2019-plate-reconstructions/" target="_blank">Müller et al. 2019</a> via GPlates, simplified under CC BY-SA 4.0. Ancient shorelines differed.</p>
+<p>Drag the globe to rotate. Scroll or pinch to zoom. Drag or scroll the ruler to travel through time. Click the date to jump. In the Human Epoch, click or hold one, two or three chevrons to move 1, 10 or 100 years in either direction.</p>
+<p><b>Human Epoch</b> interpolates shapes between 53 <a href="https://github.com/aourednik/historical-basemaps" target="_blank">Historical Basemaps</a> by André Ourednik and contributors (GPL-3.0). Tints distinguish regions and cultures. Soft edges suggest uncertainty. Intermediate outlines illustrate change. They cannot establish the date of a conquest or treaty.</p>
+<p><b>Geological Time</b> uses years before present (BP) and millions of years ago (Ma). The last 100,000 years use an illustrative sea-level curve over modern Mapzen seabed depths. Ice outlines are schematic. <a href="data/terrain-credits.md">Terrain credits</a></p>
+<p>The older view shows present-day coastlines rotated at 10 million year intervals (Ma) using <a href="https://www.earthbyte.org/update-to-the-muller-et-al-2019-plate-reconstructions/" target="_blank">Müller et al. 2019</a> via GPlates, simplified under CC BY-SA 4.0. Ancient shorelines differed.</p>
 <p>Modern surface · NASA Blue Marble, July 2004. Events, city dates and life routes are selected examples. Search with /.</p>`)
 $('#date').onclick = () => {
   const human = mode === 'human'
@@ -389,15 +463,13 @@ $('#date').onclick = () => {
     '<h2>Go to date</h2><form><p>' +
       (human
         ? 'Enter a year from −10000 to 2026. Use negative years for BCE.'
-        : mode === 'deep'
-          ? 'Millions of years ago, in steps of 10.'
-          : 'Years before present, in steps of 100.') +
+        : 'Years before present, 0 to 250,000,000. Above 100,000 BP the map snaps to the closest available frame.') +
       '</p><input required aria-label="Year" type="number" min="' +
       (human ? config.start : 0) +
       '" max="' +
       (human ? 2026 : -config.start) +
       '" step="' +
-      (human ? 1 : mode === 'deep' ? 10 : 100) +
+      (human ? 1 : 10) +
       '" value="' +
       (human ? year : -year) +
       '"><button>Go to date →</button></form>',
@@ -407,7 +479,7 @@ $('#date').onclick = () => {
   input.oninput = () => input.setCustomValidity(human && +input.value === 0 ? 'Use 1 or −1.' : '')
   $('form').onsubmit = (e) => {
     e.preventDefault()
-    change(+input.value * (human ? 1 : -1))
+    change(+input.value * (human ? 1 : -1), human && Math.abs(+input.value - year) <= 200)
     dialog.close()
   }
 }
@@ -475,15 +547,24 @@ $('#search').onclick = () => {
         if (seen.size === 30) return
       }
     }
+    if ('doggerland britain north sea'.includes(q))
+      row('Doggerland', '11,000 BP', () => {
+        switchTo('deep')
+        $('#layers button').click()
+      })
     if ('last glacial maximum ice age'.includes(q))
       row('Last Glacial Maximum', '21,000 BP', () => {
-        switchTo('ice')
+        switchTo('deep')
         change(-21000)
+        lon = -56
+        lat = 60
+        zoom = 1
+        draw()
       })
     if ('pangaea pangea deep time'.includes(q))
       row('Pangaea', '200 Ma', () => {
         switchTo('deep')
-        change(-200)
+        change(-200000000)
       })
     if (!results.children.length) results.textContent = 'No matches in this collection.'
   }

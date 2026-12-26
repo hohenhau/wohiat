@@ -6,17 +6,20 @@ Open **index.html** in a browser with WebGL 2. Everything loads locally, includi
 
 ## Explore
 
-Drag to rotate, scroll or pinch to zoom, and select a region or marker for details. The crosshair resets the view. Scroll over the timeline or drag the ruler to change dates. Its plus and minus buttons adjust the time scale. Click the date to jump to a year. Negative years are BCE. Left and right arrows step through time.
+Drag to rotate, scroll or pinch to zoom, and select a region or marker for details. The crosshair resets the view. Scroll over the timeline or drag the ruler to change dates. Its plus and minus buttons adjust the time scale. Click the date to jump to a year. Negative years are BCE. Click or hold the single, double or triple chevrons to move by 1, 10 or 100 years in either direction. The keyboard arrows step by one year.
 
 Press **/** to search. Try Roman Empire, Franz Ferdinand, Battle of the Somme, Hiroshima or Darwin. Search can move to another year and turn on a hidden layer. Play advances in increments based on the ruler scale, so use the finest scale to see single-year events.
 
 | View | Span | What changes |
 | --- | --- | --- |
-| Human history | 10,000 BCE to 2026 CE | Annual selection with 53 nearest-date historical maps through 2010. The corner readout gives the actual map year. |
-| Ice age | 100,000 BP to present | 100-year controls over an illustrative model. Selected ice and shelf polygons scale around an assumed peak at 21,000 BP. |
-| Deep time | 250 Ma to present | 26 GPlates frames, spaced 10 million years apart. These rotate modern coastline fragments, so gaps and overlaps are possible. |
+| Human Epoch | 10,000 BCE to 2026 CE | Annual selection, with animated shapes between 53 historical maps. |
+| Geological Time | 250 Ma to present | 10-million-year plate frames through 10 Ma, then a recent model starting at 100,000 BP. Navigation steps fall to 1,000, 100 and finally 10 years. |
 
-This prototype does not cover Earth's entire history. BP denotes years before present, conventionally 1950. Ma denotes millions of years ago. Human dates skip year zero. The views have independent time selections. The terrain in human and ice views is modern. The ice shapes are sketches, not a reconstruction of actual ice volumes or sea levels. The world-scale resolution is unsuitable for street or property boundaries.
+Select **Geological Time → Doggerland** and press play to see the North Sea flood. Search for Pangaea to jump to 200 million years ago. Geological date entry accepts years before present. The ruler changes scale toward the present. The gap between 10 Ma and 100,000 BP has no intermediate maps.
+
+The [UK offshore environmental assessment](https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/504569/OESEA3_A1i_Cultural_heritage.pdf) places Britain's separation around 9,000–8,500 years ago. The illustrative curve in time.js puts sea level 30 m below present at 8,750 BP, approximately the connecting depth in this grid. The shader exposes modern seabed shallower than the selected depth. It omits isostatic rebound, sediment transport, connectivity to open water and regional variations. Ice fields are schematic. The displayed precision supports animation and does not indicate dating accuracy.
+
+The Human Epoch uses modern terrain. Intervening map shapes are visual estimates. morph.js matches nearby rings with a shared region name and interpolates their sampled perimeters. Unmatched components expand or contract about their centers. Names, topology, contested borders and large changes can cause gaps, overlaps or distortions. Snapshots end in 2010. The year display skips year zero.
 
 ## Add data
 
@@ -25,13 +28,14 @@ This prototype does not cover Earth's entire history. BP denotes years before pr
 - **globe.js** paints the geographic layers onto a longitude–latitude texture. A shader projects it onto a sphere. The labels and hit testing use the same camera coordinates. **app.js** owns search, time scales, layer visibility and input.
 - The city ranges, people and event examples are editorial samples. City ranges describe selected coverage. Route lines connect milestones, not known paths. The Somme and Hiroshima circles are orientation aids, not measured battle or damage boundaries. Conflict coverage is limited to selected battles and campaigns.
 
-Run the included data checks with Node 20 or newer using `node --test tests/data.test.cjs`. For a browser check, open the file, switch through all three views, search for the Somme, select 44 BCE, then step forward to 43 BCE.
+Run the included data checks with Node 20 or newer using `node --test tests/data.test.cjs`. For a browser check, open the file, switch through both views, search for the Somme, select 44 BCE, then step forward to 43 BCE.
 
 ## Data sources and terms
 
 - [Historical Basemaps](https://github.com/aourednik/historical-basemaps) by André Ourednik and contributors. The adapted boundary data retains [GPL-3.0](data/history.LICENSE). Named polygons were filtered, simplified, rounded and assigned label points. Verify disputed dates and borders independently.
 - [Müller et al. (2019), A Global Plate Model Including Lithospheric Deformation Along Major Rifts and Orogens Since the Triassic](https://doi.org/10.1029/2018TC005462), via [GPlates Web Service](https://gws.gplates.org/) and [EarthByte](https://www.earthbyte.org/update-to-the-muller-et-al-2019-plate-reconstructions/). Simplified and rounded coastline derivatives in data/plates.js retain [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - [NASA Blue Marble Next Generation with topography and bathymetry](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/), July 2004, NASA Earth Observatory, Reto Stöckli and team. The 5400 × 2700 JPEG is embedded in data/earth.js. Lighting and color are adjusted during display.
+- [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), [source acknowledgements and licenses](data/terrain-credits.md). Only submerged depths are used, rounded up to meters and capped at 160 m. The global grid uses zoom 4 and the North Sea inset uses zoom 8. To rebuild data/depth.js, run `python3 scripts/depths.py` from a folder with Terrarium PNGs under tiles/z/x/y.png, with NumPy and Pillow installed. For zoom 4 include all tiles, and for zoom 8 include x 119–136 and y 74–89.
 - [Three.js r160](https://github.com/mrdoob/three.js/tree/r160), [MIT](vendor/three.LICENSE).
 
 ### Rebuild the geographic assets

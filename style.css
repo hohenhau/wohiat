@@ -479,3 +479,43 @@ form button {
     display: none;
   }
 }
+.geological .jump {
+  display: none;
+}
+.bar .jump {
+  gap: 0;
+}
+.bar .jump i + i {
+  margin-left: -11px;
+}
+.bar > div:nth-child(2) {
+  gap: 0;
+}
+#date {
+  min-width: 145px;
+}
+.geological #date {
+  min-width: 195px;
+}
+@media (max-width: 780px) {
+  .bar button.jump {
+    padding: 0 3px !important;
+  }
+  #date {
+    min-width: 0;
+  }
+  .bar > div:nth-child(2) {
+    top: 38px;
+  }
+  .bar {
+    align-items: flex-start;
+    padding-top: 5px;
+    height: 80px;
+  }
+  :root {
+    --bottom: 150px;
+  }
+  #controls {
+    bottom: 193px;
+  }
+}
