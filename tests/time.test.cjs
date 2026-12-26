@@ -1,3 +1,6 @@
+const modelSource = ['temporal', 'morph']
+  .map((n) => require('node:fs').readFileSync(__dirname + '/../' + n + '.js', 'utf8'))
+  .join('\n')
 const test = require('node:test'),
   assert = require('node:assert/strict')
 const fs = require('node:fs'),
@@ -46,10 +49,10 @@ test('unmatched regions and detached components keep their footprint while fadin
     100: [entry('A', square(0), square(20)), entry('B', square(40))],
     200: [entry('A', square(0)), entry('C', square(60))],
   }
-  const interpolate = vm.runInNewContext(
-    fs.readFileSync(__dirname + '/../morph.js', 'utf8') + '\ninterpolateRegions',
-    { years: [100, 200], boundaries },
-  )
+  const interpolate = vm.runInNewContext(modelSource + '\ninterpolateRegions', {
+    years: [100, 200],
+    boundaries,
+  })
   for (const year of [101, 125, 150, 175, 199]) {
     const [stable, island, removed, added] = interpolate(year)
     const t = (year - 100) / 100
@@ -60,7 +63,7 @@ test('unmatched regions and detached components keep their footprint while fadin
       [added, 60, t],
     ]) {
       assert.equal(item[4], opacity)
-      assert.deepEqual(item[3][0][0], square(x))
+      assert.deepEqual(structuredClone(item[3][0][0]), square(x))
     }
   }
 })
@@ -68,7 +71,7 @@ test('1933 changes the German regime color without moving the border', () => {
   const api = vm.runInNewContext(
     fs.readFileSync(__dirname + '/../data/boundaries.js', 'utf8') +
       'const years=[1930,1938,1945];' +
-      fs.readFileSync(__dirname + '/../morph.js', 'utf8') +
+      modelSource +
       '\n;({interpolateRegions,appearance})',
     { isLand },
   )
@@ -95,19 +98,19 @@ test('a renamed area with reordered vertices keeps one stationary shape', () => 
     100: [['Old', 1, [0, 0], [[ring]]]],
     200: [['New', 1, [0, 0], [[ring.slice().reverse()]]]],
   }
-  const rows = vm.runInNewContext(
-    fs.readFileSync(__dirname + '/../morph.js', 'utf8') + '\ninterpolateRegions(150)',
-    { years: [100, 200], boundaries },
-  )
+  const rows = vm.runInNewContext(modelSource + '\ninterpolateRegions(150)', {
+    years: [100, 200],
+    boundaries,
+  })
   assert.equal(rows.length, 1)
   assert.equal(rows[0][6], 'New')
-  assert.equal(rows[0][3][0][0], ring)
+  assert.deepEqual(structuredClone(rows[0][3][0][0]), ring)
 })
 test('Rome changes color at the Augustan settlement while ordinary elections leave US colors alone', () => {
   const api = vm.runInNewContext(
     fs.readFileSync(__dirname + '/../data/boundaries.js', 'utf8') +
       'const years=[-100,-1];' +
-      fs.readFileSync(__dirname + '/../morph.js', 'utf8') +
+      modelSource +
       '\n;({interpolateRegions,appearance,polityKey})',
     { isLand },
   )
@@ -144,7 +147,7 @@ test('the coast mask separates sea channels from neighboring land', () => {
     assert.equal(isLand(...xy), true, xy.join(','))
 })
 test('overlap only in the English Channel cannot link territories', () => {
-  const pair = vm.runInNewContext(fs.readFileSync(__dirname + '/../morph.js', 'utf8') + '\n;pairRings', {
+  const pair = vm.runInNewContext(modelSource + '\n;pairRings', {
     isLand,
   })
   const box = (lo, hi) => [

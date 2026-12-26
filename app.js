@@ -402,11 +402,29 @@ function inspect(title, kind, note) {
     detail.querySelector(sel).textContent = text
   detail.querySelector('button').onclick = () => (detail.hidden = true)
 }
+function routeDetail(f, time) {
+  const { status, point } = f.location(time)
+  if (status === 'estimated') return ' Estimated travel between observations.'
+  const interval = point.interval(f)
+  const dates =
+    format(interval.startTime) +
+    (interval.endTime === interval.startTime
+      ? ''
+      : interval.endTime === null
+        ? ' onward'
+        : ' to ' + format(interval.endTime))
+  return status === 'last known'
+    ? ' Last known position from ' + dates + '. Location in ' + format(time) + ' is unknown.'
+    : ' Recorded position for ' + dates + '.'
+}
 function showFeature(f) {
   inspect(
     f.name,
-    f.kind + ' · ' + format(f.start) + (f.end !== f.start ? ' – ' + format(f.end) : ''),
-    f.note,
+    f.kind +
+      ' · ' +
+      format(f.startTime) +
+      (f.endTime === null ? ' – ongoing' : f.endTime !== f.startTime ? ' – ' + format(f.endTime) : ''),
+    f.note + (f.shape === 'route' ? routeDetail(f, year) : ''),
   )
 }
 function showArea(a) {
@@ -525,13 +543,19 @@ $('#search').onclick = () => {
     )
     for (let f of matches) {
       const t =
-        f.shape === 'route' ? f.end : f.visible(configs.human.value) ? configs.human.value : f.start
+        f.shape === 'route'
+          ? (f.endTime ?? configs.human.end)
+          : f.visible(configs.human.value)
+            ? configs.human.value
+            : f.startTime
       row(f.name, format(t, 'human'), () => {
         layers[f.layer] = true
         switchTo('human')
         ;[lon, lat] = f.anchor(t)
         zoom =
-          f.shape === 'area' ? Math.min(96, Math.max(4, 4 / Math.abs(f.vertices[1][0] - lon))) : 1.55
+          f.shape === 'area'
+            ? Math.min(96, Math.max(4, 4 / Math.abs(f.coordinates[1].longitude - lon)))
+            : 1.55
         change(t)
         showFeature(f)
       })

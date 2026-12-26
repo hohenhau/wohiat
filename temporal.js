@@ -1,0 +1,136 @@
+// Signed calendar years. Undefined inherits, null means no declared end.
+// Intersect with the parent at read time: a shared border can have two parents.
+class Temporal {
+  constructor({ startTime, endTime } = {}) {
+    if (
+      (startTime !== undefined && !Number.isFinite(startTime)) ||
+      (endTime !== undefined && endTime !== null && !Number.isFinite(endTime)) ||
+      (endTime != null && startTime > endTime)
+    )
+      throw new RangeError('Invalid time interval')
+    this.startTime = startTime
+    this.endTime = endTime
+  }
+  interval(parent) {
+    const startTime = Math.max(this.startTime ?? -Infinity, parent?.startTime ?? -Infinity)
+    const end = Math.min(this.endTime ?? Infinity, parent?.endTime ?? Infinity)
+    if (startTime > end) return null
+    return { startTime, endTime: end === Infinity ? null : end }
+  }
+  visible(time, parent) {
+    return (
+      Number.isFinite(time) &&
+      time >= (this.startTime ?? -Infinity) &&
+      time <= (this.endTime ?? Infinity) &&
+      time >= (parent?.startTime ?? -Infinity) &&
+      time <= (parent?.endTime ?? Infinity)
+    )
+  }
+}
+class SpaceTimeCoordinate extends Temporal {
+  constructor({ longitude, latitude, uncertaintyKm = 0, ...dates }) {
+    super(dates)
+    if (
+      !Number.isFinite(longitude) ||
+      Math.abs(longitude) > 180 ||
+      !Number.isFinite(latitude) ||
+      Math.abs(latitude) > 90 ||
+      !Number.isFinite(uncertaintyKm) ||
+      uncertaintyKm < 0
+    )
+      throw new RangeError('Invalid geographic coordinate')
+    Object.assign(this, { longitude, latitude, uncertaintyKm })
+  }
+  get position() {
+    return [this.longitude, this.latitude]
+  }
+  static from(value) {
+    if (value instanceof SpaceTimeCoordinate) return value
+    if (!Array.isArray(value)) return new SpaceTimeCoordinate(value)
+    const [longitude, latitude, startTime, endTime = startTime, uncertaintyKm] = value
+    return new SpaceTimeCoordinate({ longitude, latitude, startTime, endTime, uncertaintyKm })
+  }
+}
+class BoundarySegment extends Temporal {
+  constructor({ id, coordinates, type = 'custom', ...dates }) {
+    super(dates)
+    if (coordinates.length < 2) throw new RangeError('A segment needs at least two coordinates')
+    this.id = id
+    this.type = type
+    this.coordinates = coordinates.map(SpaceTimeCoordinate.from)
+  }
+  pointsAt(time, parent) {
+    if (!this.visible(time, parent)) return []
+    const interval = this.interval(parent)
+    return this.coordinates.filter((p) => p.visible(time, interval)).map((p) => p.position)
+  }
+}
+function samePosition(a, b) {
+  return a[0] === b[0] && a[1] === b[1]
+}
+class Border extends Temporal {
+  constructor({ id, segments, ...dates }) {
+    super(dates)
+    this.id = id
+    this.segments = segments
+  }
+  ringAt(time, parent) {
+    if (!this.visible(time, parent)) return []
+    const interval = this.interval(parent),
+      ring = []
+    for (const { segment, reversed } of this.segments) {
+      if (!segment.visible(time, interval)) continue
+      const points = segment.pointsAt(time, interval)
+      if (reversed) points.reverse()
+      if (points.length < 2 || (ring.length && !samePosition(ring.at(-1), points[0]))) return []
+      for (let i = ring.length ? 1 : 0; i < points.length; i++) ring.push(points[i])
+    }
+    if (ring.length < 4 || !samePosition(ring[0], ring.at(-1))) return []
+    ring.pop()
+    return ring
+  }
+  static fromRing(id, vertices) {
+    const coordinates = vertices.map(SpaceTimeCoordinate.from)
+    if (!samePosition(coordinates[0].position, coordinates.at(-1).position))
+      coordinates.push(coordinates[0])
+    return new Border({ id, segments: [{ segment: new BoundarySegment({ id, coordinates }) }] })
+  }
+}
+class Region extends Temporal {
+  constructor({ id, name, borders, control = 1, ...dates }) {
+    super(dates)
+    if (!Number.isFinite(control) || control < 0 || control > 1)
+      throw new RangeError('Control must be between 0 and 1')
+    Object.assign(this, { id, name, borders, control })
+  }
+  ringsAt(time, parent) {
+    if (!this.visible(time, parent)) return []
+    const interval = this.interval(parent)
+    return this.borders.map((b) => b.ringAt(time, interval)).filter((r) => r.length)
+  }
+}
+
+// Expand only the historical frames currently needed by the renderer.
+const temporalFrames = new Map()
+function snapshotAt(time) {
+  if (!temporalFrames.has(time)) {
+    const records = boundaries[time].map(([name, precision, label, parts], i) => {
+      const shapes = parts.map((rings, j) => {
+        const id = time + '/' + i + '/' + j
+        return new Region({
+          id,
+          name,
+          startTime: time,
+          endTime: time,
+          borders: rings
+            .filter((r) => r.length >= 3)
+            .map((ring, k) => Border.fromRing(id + '/' + k, ring)),
+        })
+      })
+      return [name, precision, label, shapes.map((region) => region.ringsAt(time))]
+    })
+    if (temporalFrames.size >= 3) temporalFrames.delete(temporalFrames.keys().next().value)
+    temporalFrames.set(time, records)
+  }
+  return temporalFrames.get(time)
+}

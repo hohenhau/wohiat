@@ -23,12 +23,45 @@ The Human Epoch uses modern terrain. Intervening map shapes are visual estimates
 
 ## Add data
 
-- **features.js** defines signed-year vertices [longitude, latitude, year] and features with inclusive start and end dates. A point has a single vertex. An area uses a center marker followed by a perimeter closed by the renderer. A route uses chronological milestones. Only known steps up to the selected year appear. Use the event and person helpers for new examples.
+### Dates and geometry
+
+**temporal.js** provides Temporal, SpaceTimeCoordinate, BoundarySegment, Border and Region. The Human Epoch uses signed calendar years, with both endpoints included. A single-year event and an instant in that year share the same timeline position. Day-level descriptions stay in the notes.
+
+| Coordinate input in features.js | Meaning |
+| --- | --- |
+| `[lon, lat]` | Inherit the enclosing interval |
+| `[lon, lat, 1914]` | A single observation, equivalent to equal start and end times |
+| `[lon, lat, 1842, 1882]` | A recorded interval |
+| `[lon, lat, 1842, null]` | Open-ended, subject to the parent interval |
+
+Named coordinate objects accept `longitude`, `latitude`, `startTime`, `endTime` and `uncertaintyKm`. Omit either time field to inherit it. Intervals are intersected when traversing the hierarchy. A shared segment can therefore be used in opposite directions by two borders with independent dates. A border needs a continuous closed loop of active segments.
+
+```js
+const river = new BoundarySegment({
+  id: 'river', type: 'river',
+  coordinates: [[7, 48], [7.2, 48.5], [7.4, 49]]
+})
+const frontier = new Border({
+  id: 'example',
+  segments: [
+    { segment: river, reversed: true },
+    { segment: new BoundarySegment({ id: 'inland', coordinates: [[7, 48], [6, 48], [7.4, 49]] }) }
+  ]
+})
+const region = new Region({ id: 'example', startTime: 1800, endTime: 1850, borders: [frontier] })
+region.ringsAt(1820) // one closed outline, final vertex implicit
+region.ringsAt(1851) // []
+```
+
+**features.js** provides the event and person helpers. A point uses one coordinate. An area uses a center marker followed by a perimeter. Routes use ordered, non-overlapping intervals. A hollow marker indicates the last observation during a gap. For example, compare Darwin in 1833 with his [Down House residence](https://www.english-heritage.org.uk/visit/places/home-of-charles-darwin-down-house/history) from 1842 to 1882. Multi-year residences describe a base, not continuous physical presence. Only use the optional final Feature argument `'linear'` for routes where the evidence supports estimated movement. It interpolates from the end of one stay to the next arrival. Existing biographies use recorded observations.
+
+The historical snapshot loader builds dated regions on demand. Imported maps retain their own outlines. They have not been manually reconciled into shared frontiers. The model stores uncertainty and control, while the existing map still styles borders using the source precision.
+
 - **data/boundaries.js** stores snapshots keyed by year. Each record contains a name, border precision, label position and a list of polygons. Each polygon has one outer ring and optional holes. All vertices inherit the snapshot date. Early maps include cultural groups as well as states. Colors distinguish entries. Translucent fills can overlap, with a blurred edge for low precision. This is a visual convention, not a probability estimate.
 - **globe.js** paints the geographic layers onto a longitude–latitude texture. A shader projects it onto a sphere. The labels and hit testing use the same camera coordinates. **app.js** owns search, time scales, layer visibility and input.
 - The city ranges, people and event examples are editorial samples. City ranges describe selected coverage. Route lines connect milestones, not known paths. The Somme and Hiroshima circles are orientation aids, not measured battle or damage boundaries. Conflict coverage is limited to selected battles and campaigns.
 
-Run the included data checks with Node 20 or newer using `node --test tests/data.test.cjs`. For a browser check, open the file, switch through both views, search for the Somme, select 44 BCE, then step forward to 43 BCE.
+Run the included data checks with Node 20 or newer using `node --test tests/*.cjs`. For a browser check, open the file, switch through both views, search for the Somme, select 44 BCE, then step forward to 43 BCE.
 
 ## Data sources and terms
 

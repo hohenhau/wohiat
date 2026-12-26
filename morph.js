@@ -207,12 +207,12 @@ function territorialFraction(name, a, b, v) {
 }
 function interpolateRegions(v) {
   const [a, b] = adjacent(v)
-  if (a === b) return boundaries[a]
+  if (a === b) return snapshotAt(a)
   if (morphKey !== a + '/' + b) {
     morphKey = a + '/' + b
     const names = new Map()
     for (const date of [a, b])
-      for (const entry of boundaries[date]) {
+      for (const entry of snapshotAt(date)) {
         const [name, , , parts] = entry
         const key = polityKey(name)
         if (!names.has(key)) names.set(key, { entry, from: [], to: [] })

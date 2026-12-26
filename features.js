@@ -1,17 +1,79 @@
-// Signed calendar years. A point, a dated path and a closed footprint share
-// the same [longitude, latitude, year] vertices and inclusive validity interval.
-class Feature {
-  constructor(layer, kind, name, start, end, vertices, note = '', shape = 'point') {
-    Object.assign(this, { layer, kind, name, start, end, vertices, note, shape })
+class Feature extends Temporal {
+  constructor(
+    layer,
+    kind,
+    name,
+    startTime,
+    endTime,
+    vertices,
+    note = '',
+    shape = 'point',
+    movement = 'recorded',
+  ) {
+    super({ startTime, endTime })
+    Object.assign(this, { layer, kind, name, note, shape, movement })
+    this.coordinates = vertices.map(SpaceTimeCoordinate.from)
+    if (shape === 'area') {
+      this.region = new Region({
+        id: name,
+        name,
+        borders: [Border.fromRing(name, this.coordinates.slice(1))],
+      })
+    }
+    if (shape === 'route') {
+      this.coordinates.forEach((point, i) => {
+        const previous = this.coordinates[i - 1]
+        if (
+          point.startTime === undefined ||
+          !point.interval(this) ||
+          (previous && (previous.endTime ?? Infinity) >= point.startTime)
+        )
+          throw new RangeError('Route positions must have ordered, non-overlapping intervals')
+      })
+    }
   }
-  visible(year) {
-    return year >= this.start && year <= this.end
+  visible(time) {
+    return (
+      super.visible(time) &&
+      (this.shape === 'route'
+        ? time >= this.coordinates[0].startTime
+        : this.coordinates[0].visible(time, this))
+    )
   }
-  path(year) {
-    return this.vertices.filter((p) => p[2] <= year)
+  location(time) {
+    if (!this.visible(time)) return null
+    if (this.shape !== 'route') return { position: this.coordinates[0].position, status: 'recorded' }
+    const i = this.coordinates.findLastIndex((p) => p.startTime <= time)
+    const p = this.coordinates[i],
+      next = this.coordinates[i + 1]
+    if (p.visible(time, this)) return { position: p.position, status: 'recorded', point: p }
+    if (this.movement === 'linear' && next) {
+      // Interpolate across the shorter longitude arc and omit calendar year zero.
+      const axis = (t) => (t > 0 ? t - 1 : t)
+      const t = (axis(time) - axis(p.endTime)) / (axis(next.startTime) - axis(p.endTime))
+      const dx = ((next.longitude - p.longitude + 540) % 360) - 180
+      return {
+        position: [
+          ((p.longitude + t * dx + 540) % 360) - 180,
+          p.latitude + t * (next.latitude - p.latitude),
+        ],
+        status: 'estimated',
+      }
+    }
+    return { position: p.position, status: 'last known', point: p }
   }
-  anchor(year) {
-    return this.shape === 'route' ? this.path(year).at(-1) : this.vertices[0]
+  anchor(time) {
+    return this.location(time)?.position
+  }
+  path(time) {
+    if (!this.visible(time)) return []
+    if (this.shape === 'area') return this.region.ringsAt(time, this)[0] ?? []
+    const points = this.coordinates
+      .filter((p) => (p.startTime ?? this.startTime) <= time)
+      .map((p) => p.position)
+    const loc = this.location(time)
+    if (loc.status === 'estimated') points.push(loc.position)
+    return points
   }
 }
 const cities = [
@@ -48,26 +110,25 @@ const cities = [
   ['Sydney', 151.21, -33.87, 1788],
 ]
 const features = cities.map(
-  ([n, x, y, a, b = 2026]) =>
+  ([n, x, y, a, b = null]) =>
     new Feature(
       'cities',
       'City',
       n,
       a,
       b,
-      [[x, y, a]],
+      [[x, y]],
       'Dates indicate approximate atlas coverage for this place name.',
     ),
 )
 function event(name, year, x, y, note, radius = 0, end = year, layer = 'events') {
-  const points = [[x, y, year]]
+  const points = [[x, y]]
   if (radius)
     for (let i = 0; i < 48; i++) {
       const a = (i * Math.PI) / 24
       points.push([
         x + (radius * Math.cos(a)) / (111 * Math.cos((y * Math.PI) / 180)),
         y + (radius * Math.sin(a)) / 111,
-        year,
       ])
     }
   features.push(
@@ -149,7 +210,7 @@ function person(kind, n, end, points) {
       points[0][2],
       end,
       points,
-      'Selected milestones only. Lines connect documented places and the marker stays at the most recent milestone.',
+      'Lines connect recorded places. A hollow marker shows the last known location during gaps. Multi-year stops indicate a home base, not continuous presence.',
       'route',
     ),
   )
@@ -163,7 +224,7 @@ person('Naturalist', 'Charles Darwin', 1882, [
   [-71.6, -33, 1834],
   [-90.5, -0.6, 1835],
   [151, -34, 1836],
-  [0.05, 51.33, 1842],
+  [0.05, 51.33, 1842, 1882],
 ])
 person('Artist', 'Leonardo da Vinci', 1519, [
   [10.92, 43.78, 1452],

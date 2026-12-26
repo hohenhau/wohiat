@@ -344,11 +344,12 @@ function draw() {
       if (f.shape !== 'point') {
         ctx.beginPath()
         let pen = false
-        for (let p of f.path(year).slice(f.shape === 'area' ? 1 : 0)) {
+        for (let p of f.path(year)) {
           let [u, v, w] = project(p)
           if (w > 0) ctx[pen ? 'lineTo' : 'moveTo'](u, v)
           pen = w > 0
         }
+        if (f.shape === 'area') ctx.closePath()
         ctx.strokeStyle = color
         ctx.lineWidth = 2
         ctx.stroke()
@@ -365,7 +366,10 @@ function draw() {
       ctx.beginPath()
       ctx.arc(x, y, city ? 3.5 : 6, 0, Math.PI * 2)
       ctx.stroke()
-      ctx.fill()
+      if (f.location(year).status === 'last known') {
+        ctx.strokeStyle = color
+        ctx.stroke()
+      } else ctx.fill()
       if (!city) {
         ctx.strokeStyle = color
         ctx.beginPath()
