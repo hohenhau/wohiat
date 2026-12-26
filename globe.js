@@ -68,7 +68,13 @@ function blendGeology() {
   }
   transitionFrame = requestAnimationFrame(blend)
 }
+const coastTexture = new THREE.DataTexture(landPixels, coastWidth, coastHeight, THREE.RedFormat)
+coastTexture.magFilter = coastTexture.minFilter = THREE.LinearFilter
+coastTexture.needsUpdate = true
 const uniforms = {
+  coastline: { value: coastTexture },
+  political: { value: false },
+  humanGrid: { value: false },
   previousAtlas: { value: previousTexture },
   previousDrop: { value: 0 },
   progress: { value: 1 },
@@ -91,6 +97,7 @@ scene.add(
       transparent: true,
       vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader: `
+ uniform sampler2D coastline; uniform bool political,humanGrid;
  uniform sampler2D atlas,earth,depthMap,north,previousAtlas; uniform float drop,previousDrop,progress;
  uniform vec2 center,angle;
  uniform float radius;
@@ -112,7 +119,15 @@ scene.add(
  base=mix(base,shelf,exposed);
  }
  if(deep)base=vec3(.04,.16,.26);
-   return mix(base,layer.rgb,layer.a);
+   // Clip after sampling so blur and texture filtering cannot smear a border across water.
+   if(political)layer.a*=smoothstep(.5,.8,texture2D(coastline,vec2(uv.x,1.-uv.y)).r);
+   vec3 result=mix(base,layer.rgb,layer.a);
+   if(humanGrid){
+    vec2 grid=uv*vec2(24.,12.);
+    vec2 dist=abs(fract(grid+.5)-.5)/max(fwidth(grid),vec2(.0001));
+    result=mix(result,vec3(.824,.918,1.),.27*(1.-smoothstep(.15,.95,min(dist.x,dist.y))));
+   }
+   return result;
  }
  void main(){
    vec2 p=(gl_FragCoord.xy-center)/radius;
@@ -246,7 +261,7 @@ function updateMap() {
         }
       }
   }
-  if (layers.grid) {
+  if (layers.grid && mode !== 'human') {
     ink.strokeStyle = '#d2eaff44'
     ink.lineWidth = 0.7
     ink.beginPath()
@@ -294,6 +309,8 @@ function draw() {
   uniforms.radius.value = r * dpr
   uniforms.natural.value = layers.terrain
   uniforms.deep.value = ancient()
+  uniforms.political.value = mode === 'human' && layers.borders
+  uniforms.humanGrid.value = mode === 'human' && layers.grid
   uniforms.drop.value = mode === 'deep' && !ancient() && layers.shelf ? seaDrop(-year) : 0
   renderer.render(scene, camera)
   ctx.clearRect(0, 0, innerWidth, innerHeight)

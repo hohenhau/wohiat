@@ -2,6 +2,10 @@ const test = require('node:test'),
   assert = require('node:assert/strict')
 const fs = require('node:fs'),
   vm = require('node:vm')
+const coastSource =
+  fs.readFileSync(__dirname + '/../data/coast.js', 'utf8') +
+  fs.readFileSync(__dirname + '/../coast.js', 'utf8')
+const isLand = vm.runInNewContext(coastSource + '\n;isLand', { atob })
 const { shiftYear, geoConvert, seaDrop, tween, describe } = vm.runInNewContext(
   ['time', 'morph'].map((n) => fs.readFileSync(__dirname + '/../' + n + '.js', 'utf8')).join('\n') +
     '\n;({shiftYear,geoConvert,seaDrop,tween,describe})',
@@ -66,6 +70,7 @@ test('1933 changes the German regime color without moving the border', () => {
       'const years=[1930,1938,1945];' +
       fs.readFileSync(__dirname + '/../morph.js', 'utf8') +
       '\n;({interpolateRegions,appearance})',
+    { isLand },
   )
   const germany = (v) => api.interpolateRegions(v).find((e) => e[0] === 'Germany')
   const before = germany(1932),
@@ -104,6 +109,7 @@ test('Rome changes color at the Augustan settlement while ordinary elections lea
       'const years=[-100,-1];' +
       fs.readFileSync(__dirname + '/../morph.js', 'utf8') +
       '\n;({interpolateRegions,appearance,polityKey})',
+    { isLand },
   )
   const roman = (v) => api.interpolateRegions(v).filter((e) => api.polityKey(e[0]) === 'Rome')
   assert.ok(roman(-28).length)
@@ -116,4 +122,40 @@ test('Rome changes color at the Augustan settlement while ordinary elections lea
     api.appearance('United States', 1932, '#123abc'),
     api.appearance('United States', 1933, '#123abc'),
   )
+})
+test('the coast mask separates sea channels from neighboring land', () => {
+  for (const xy of [
+    [-1, 50],
+    [1.45, 51],
+    [15, 35],
+    [27, 33],
+    [-5.55, 35.97],
+    [-35, 40],
+    [142, 30],
+  ])
+    assert.equal(isLand(...xy), false, xy.join(','))
+  for (const xy of [
+    [-0.12, 51.5],
+    [2.35, 48.85],
+    [12.49, 41.9],
+    [31.24, 30.04],
+    [-3, 55],
+  ])
+    assert.equal(isLand(...xy), true, xy.join(','))
+})
+test('overlap only in the English Channel cannot link territories', () => {
+  const pair = vm.runInNewContext(fs.readFileSync(__dirname + '/../morph.js', 'utf8') + '\n;pairRings', {
+    isLand,
+  })
+  const box = (lo, hi) => [
+    [-2, lo],
+    [0, lo],
+    [0, hi],
+    [-2, hi],
+  ]
+  const result = pair([box(49.95, 52)], [box(48, 50.05)])
+  assert.equal(result.matched.length, 0)
+  assert.equal(result.leaving.length, 1)
+  assert.equal(result.entering.length, 1)
+  assert.equal(pair([box(47, 49)], [box(46, 48)]).matched.length, 1)
 })

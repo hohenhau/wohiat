@@ -55,3 +55,9 @@ Political changes can be dated separately in `politicalChanges` in morph.js. Try
 Elsewhere, matching footprints under different names get a color transition when a unique match is found. Small differences within map precision are ignored. These heuristics cannot identify all regime changes, especially when names and territory change together.
 
 The atlas treats a change in the system of government as a reason to change color. Routine elections and transfers between governing parties keep the same color. These editorial choices are explicit in the political timeline. For instance, Rome, Roman Republic and Roman Empire refer to one polity. The atlas uses [Augustus’s accession in 27 BCE](https://www.metmuseum.org/essays/the-year-one) as the conventional imperial transition. [Julius Caesar’s dictatorship and assassination](https://www.metmuseum.org/essays/the-roman-republic) preceded it. Search for Augustus and step back one year to compare the colors.
+
+### Coastlines in the Human Epoch
+
+Political fills, outlines, edge shading and picking use the same modern land mask. During interpolation, two different outlines must share sampled land before they can morph. Disconnected holdings fade in place. Tiny overlaps may be missed. The mask is independent of the Terrain and Grid switches and does not affect Geological Time.
+
+The 8192 × 4096 mask uses [Natural Earth 1:10m land](https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-land/) (public domain). It approximates modern shorelines, so small islands, narrow waterways and historic coastal changes may be missing. To rebuild it, download [the source GeoJSON](https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_land.geojson) and run `python3 scripts/coast.py /path/to/ne_10m_land.geojson` with NumPy and Pillow installed.

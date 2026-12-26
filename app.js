@@ -436,7 +436,7 @@ canvas.onpointerup = (e) => {
     hits.find((h) => Math.abs(h.y - y - 14) < 8 && Math.abs(h.x - x) < h.f.name.length * 3.4)
   if (hit) return showFeature(hit.f)
   let p = invert(x, y)
-  if (p) {
+  if (p && isLand(...p)) {
     let a = regions.find(
       (a) =>
         a.alpha > 0.1 &&

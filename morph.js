@@ -20,6 +20,7 @@ function describe(ring) {
   })
   return {
     ring,
+    bounds: [x, y, X, Y],
     distances,
     length,
     area,
@@ -88,6 +89,32 @@ function tween(a, b) {
       return [x + (v[0] - x) * t, y + (v[1] - y) * t]
     })
 }
+function containsPoint(ring, x, y) {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [u, v] = ring[i],
+      [a, b] = ring[j]
+    if (v > y !== b > y && x < u + ((a - u) * (y - v)) / (b - v)) inside = !inside
+  }
+  return inside
+}
+// Fail closed: islands and disconnected holdings fade at their original coordinates.
+// Test the intersection rather than bounding-box centers, which can fall offshore.
+function sharedGround(a, b) {
+  const left = Math.max(a.bounds[0], b.bounds[0]),
+    right = Math.min(a.bounds[2], b.bounds[2])
+  const bottom = Math.max(a.bounds[1], b.bounds[1]),
+    top = Math.min(a.bounds[3], b.bounds[3])
+  if (left >= right || bottom >= top) return false
+  if (sameFootprint(a, b)) return true
+  for (let j = 0; j < 11; j++)
+    for (let i = 0; i < 11; i++) {
+      const x = left + ((i + 0.5) * (right - left)) / 11,
+        y = bottom + ((j + 0.5) * (top - bottom)) / 11
+      if (containsPoint(a.ring, x, y) && containsPoint(b.ring, x, y) && isLand(x, y)) return true
+    }
+  return false
+}
 function pairRings(from, to) {
   const leaving = []
   const remaining = to.map(describe)
@@ -100,7 +127,7 @@ function pairRings(from, to) {
       remaining.forEach((b, i) => {
         const distance = Math.hypot(a.x - b.x, a.y - b.y)
         const score = distance + Math.abs(a.size - b.size) * 0.6
-        if (distance < 0.65 * Math.max(a.size, b.size) && score < best) {
+        if (distance < 0.65 * Math.max(a.size, b.size) && score < best && sharedGround(a, b)) {
           index = i
           best = score
         }
