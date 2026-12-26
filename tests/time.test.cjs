@@ -9,9 +9,9 @@ const coastSource =
   fs.readFileSync(__dirname + '/../data/coast.js', 'utf8') +
   fs.readFileSync(__dirname + '/../coast.js', 'utf8')
 const isLand = vm.runInNewContext(coastSource + '\n;isLand', { atob })
-const { shiftYear, geoConvert, seaDrop, tween, describe } = vm.runInNewContext(
+const { shiftYear, geoConvert, seaDrop, fieldTween, describe } = vm.runInNewContext(
   ['time', 'morph'].map((n) => fs.readFileSync(__dirname + '/../' + n + '.js', 'utf8')).join('\n') +
-    '\n;({shiftYear,geoConvert,seaDrop,tween,describe})',
+    '\n;({shiftYear,geoConvert,seaDrop,fieldTween,describe})',
 )
 test('step across eras in either direction without year zero', () => {
   for (let d of [1, 10, 100]) {
@@ -34,8 +34,11 @@ test('ring expansion interpolates positions even with reversed winding', () => {
       [n, n],
       [-n, n],
     ])
-  const move = tween(square(1), describe(square(3).ring.reverse()))
-  assert.equal(Math.max(...move(0.5).map((p) => p[0])), 2)
+  const move = fieldTween(
+    { ...square(1), holes: [] },
+    { ...describe(square(3).ring.reverse()), holes: [] },
+  )
+  assert.ok(Math.abs(Math.max(...move(0.5)[0].map((p) => p[0])) - 2) < 0.15)
 })
 test('unmatched regions and detached components keep their footprint while fading', () => {
   const square = (x) => [
@@ -161,4 +164,44 @@ test('overlap only in the English Channel cannot link territories', () => {
   assert.equal(result.leaving.length, 1)
   assert.equal(result.entering.length, 1)
   assert.equal(pair([box(47, 49)], [box(46, 48)]).matched.length, 1)
+})
+test('Muscovy keeps its common interior throughout 1600–1650', () => {
+  const api = vm.runInNewContext(
+    fs.readFileSync(__dirname + '/../data/boundaries.js', 'utf8') +
+      'const years=[1600,1650];' +
+      modelSource +
+      '\n;({interpolateRegions,containsPoint})',
+    { isLand },
+  )
+  function at(year) {
+    const parts = api
+      .interpolateRegions(year)
+      .filter(([name]) => name === 'Tsardom of Muscovy')
+      .flatMap((row) => row[3])
+    assert.ok(parts.length)
+    return (x, y) => parts.some((rings) => rings.filter((r) => api.containsPoint(r, x, y)).length % 2)
+  }
+  const before = at(1600),
+    after = at(1650)
+  const core = []
+  for (let x = 28; x <= 80; x += 2)
+    for (let y = 48; y <= 68; y += 2) {
+      if (
+        [before, after].every((has) =>
+          [
+            [0, 0],
+            [0.4, 0],
+            [-0.4, 0],
+            [0, 0.4],
+            [0, -0.4],
+          ].every(([dx, dy]) => has(x + dx, y + dy)),
+        )
+      )
+        core.push([x, y])
+    }
+  assert.ok(core.length > 25)
+  for (const year of [1601, 1610, 1625, 1640, 1649]) {
+    const contains = at(year)
+    for (const [x, y] of core) assert.ok(contains(x, y), year + ' lost ' + x + ',' + y)
+  }
 })

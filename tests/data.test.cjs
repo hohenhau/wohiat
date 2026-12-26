@@ -52,3 +52,20 @@ test('Down House is context on Darwin’s life path, not a forty-year location o
   for (const person of features.filter((f) => f.layer === 'people'))
     assert.ok(person.stops.every((stop) => stop.label))
 })
+test('the physical map is an SVG with independent terrain and water', () => {
+  const svg = vm.runInNewContext(
+    fs.readFileSync(path.join(__dirname, '../data/atlas.js'), 'utf8') + '\n;atlasSVG',
+  )
+  for (const layer of [
+    'land',
+    'sea',
+    'lakes',
+    'terrain',
+    'deserts',
+    'tundra',
+    'glaciers',
+    'elevation-1500',
+  ])
+    assert.ok(svg.includes('id="' + layer + '"'))
+  assert.doesNotMatch(svg, /<image|data:image/)
+})

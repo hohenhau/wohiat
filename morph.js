@@ -1,5 +1,4 @@
-// Match nearby components by name and extent. Resample both perimeters by
-// arc length and align direction and cyclic offset before blending vertices.
+// Match related polygons by name and shared land. Keep holes with their own exterior.
 function describe(ring) {
   let x = Infinity,
     y = Infinity,
@@ -29,18 +28,6 @@ function describe(ring) {
     size: Math.hypot(X - x, Y - y),
   }
 }
-function samples(shape, count) {
-  const { ring, length, distances } = shape
-  let j = 0
-  return Array.from({ length: count }, (_, i) => {
-    const d = (length * i) / count
-    while (j < ring.length - 1 && distances[j + 1] < d) j++
-    const t = (d - distances[j]) / (distances[j + 1] - distances[j] || 1)
-    const a = ring[j],
-      b = ring[(j + 1) % ring.length]
-    return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]
-  })
-}
 // Ignore vertex order, re-sampling, and movement below source simplification precision.
 function sameFootprint(a, b) {
   const tolerance = Math.min(0.11, Math.min(a.size, b.size) * 0.015)
@@ -63,31 +50,123 @@ function sameFootprint(a, b) {
   }
   return follows(a.ring, b.ring) && follows(b.ring, a.ring)
 }
-function tween(a, b) {
-  if (sameFootprint(a, b)) return () => a.ring
-  const n = Math.min(1600, Math.max(20, a.ring.length, b.ring.length) * 2)
-  const p = samples(a, n),
-    q = samples(b, n)
-  if (a.area * b.area < 0) q.reverse()
-  let best = Infinity,
-    offset = 0
-  for (let k = 0; k < n; k++) {
-    let cost = 0
-    for (let i = 0; i < n; i += Math.ceil(n / 40)) {
-      const v = q[(i + k) % n]
-      cost += (v[0] - p[i][0]) ** 2 + (v[1] - p[i][1]) ** 2
-      if (cost > best) break
+// Signed distances keep the intersection inside and the exterior outside for
+// the entire transition. Work on a local grid, cached per snapshot pair.
+function distanceField(rings, x0, y0, scale, w, h) {
+  const mask = new Uint8Array(w * h),
+    rows = Array.from({ length: h }, () => [])
+  for (const ring of rings)
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i],
+        b = ring[(i + 1) % ring.length]
+      const y1 = (a[1] - y0) * scale,
+        y2 = (b[1] - y0) * scale
+      for (let y = Math.ceil(Math.min(y1, y2)); y < Math.max(y1, y2); y++)
+        rows[y].push((a[0] - x0 + ((b[0] - a[0]) * (y - y1)) / (y2 - y1)) * scale)
     }
-    if (cost < best) {
-      best = cost
-      offset = k
-    }
+  rows.forEach((xs, y) => {
+    xs.sort((a, b) => a - b)
+    for (let i = 1; i < xs.length; i += 2)
+      mask.fill(1, y * w + Math.ceil(xs[i - 1]), y * w + Math.ceil(xs[i]))
+  })
+  const d = new Float32Array(w * h).fill(w + h)
+  for (let i = w + 1; i < d.length - w - 1; i++) {
+    if (
+      mask[i] !== mask[i - 1] ||
+      mask[i] !== mask[i + 1] ||
+      mask[i] !== mask[i - w] ||
+      mask[i] !== mask[i + w]
+    )
+      d[i] = 0.5
+    else
+      d[i] = Math.min(d[i - 1] + 1, d[i - w] + 1, d[i - w - 1] + Math.SQRT2, d[i - w + 1] + Math.SQRT2)
   }
-  return (t) =>
-    p.map(([x, y], i) => {
-      const v = q[(i + offset) % n]
-      return [x + (v[0] - x) * t, y + (v[1] - y) * t]
-    })
+  for (let i = d.length - w - 2; i > w; i--)
+    d[i] = Math.min(
+      d[i],
+      d[i + 1] + 1,
+      d[i + w] + 1,
+      d[i + w - 1] + Math.SQRT2,
+      d[i + w + 1] + Math.SQRT2,
+    )
+  for (let i = 0; i < d.length; i++) if (!mask[i]) d[i] = -d[i]
+  return d
+}
+function fieldTween(a, b) {
+  const start = [a.ring, ...a.holes],
+    end = [b.ring, ...b.holes]
+  if (!a.holes.length && !b.holes.length && sameFootprint(a, b)) return () => start
+  const left = Math.min(a.bounds[0], b.bounds[0]),
+    bottom = Math.min(a.bounds[1], b.bounds[1])
+  const width = Math.max(a.bounds[2], b.bounds[2]) - left,
+    height = Math.max(a.bounds[3], b.bounds[3]) - bottom
+  const scale = Math.min(1000 / Math.max(width, height), Math.max(9, 40 / Math.max(width, height)))
+  const x0 = left - 3 / scale,
+    y0 = bottom - 3 / scale,
+    w = Math.ceil(width * scale) + 7,
+    h = Math.ceil(height * scale) + 7
+  const f = distanceField(start, x0, y0, scale, w, h),
+    g = distanceField(end, x0, y0, scale, w, h)
+  const values = new Float32Array(w * h)
+  // Only cells touching a moving or existing frontier need contour extraction.
+  const cells = []
+  for (let i = 0; i < f.length - w - 1; i++) {
+    if (i % w === w - 1) continue
+    if (f[i] > 0 !== g[i] > 0 || Math.abs(f[i]) < 2 || Math.abs(g[i]) < 2) cells.push(i)
+  }
+  return (t) => {
+    if (t <= 0) return start
+    if (t >= 1) return end
+    for (let i = 0; i < f.length; i++) values[i] = f[i] * (1 - t) + g[i] * t
+    const links = new Map()
+    function link(a, b) {
+      for (const [x, y] of [
+        [a, b],
+        [b, a],
+      ]) {
+        if (!links.has(x)) links.set(x, [])
+        links.get(x).push(y)
+      }
+    }
+    // Marching squares. Identify each crossing by its shared grid edge.
+    for (const i of cells) {
+      const a = values[i] > 0,
+        b = values[i + 1] > 0,
+        c = values[i + w + 1] > 0,
+        d = values[i + w] > 0
+      if (a === b && b === c && c === d) continue
+      const edges = []
+      if (a !== b) edges.push(2 * i)
+      if (b !== c) edges.push(2 * i + 3)
+      if (c !== d) edges.push(2 * (i + w))
+      if (d !== a) edges.push(2 * i + 1)
+      if (edges.length === 4) {
+        if (a) edges.push(edges.shift())
+        link(edges[2], edges[3])
+      }
+      link(edges[0], edges[1])
+    }
+    const rings = []
+    for (const root of links.keys()) {
+      const ring = []
+      let edge = root
+      while (links.has(edge)) {
+        const i = edge >> 1,
+          vertical = edge % 2,
+          j = i + (vertical ? w : 1)
+        const p = values[i] / (values[i] - values[j])
+        ring.push([
+          x0 + ((i % w) + (vertical ? 0 : p)) / scale,
+          y0 + (Math.floor(i / w) + (vertical ? p : 0)) / scale,
+        ])
+        const neighbors = links.get(edge)
+        links.delete(edge)
+        edge = links.has(neighbors[0]) ? neighbors[0] : neighbors[1]
+      }
+      if (ring.length >= 3) rings.push(ring)
+    }
+    return rings
+  }
 }
 function containsPoint(ring, x, y) {
   let inside = false
@@ -115,11 +194,12 @@ function sharedGround(a, b) {
     }
   return false
 }
-function pairRings(from, to) {
+function pairRings(from, to, holes = new Map()) {
+  const component = (ring) => ({ ...describe(ring), holes: holes.get(ring) ?? [] })
   const leaving = []
-  const remaining = to.map(describe)
+  const remaining = to.map(component)
   const pairs = from
-    .map(describe)
+    .map(component)
     .sort((a, b) => b.size - a.size)
     .map((a) => {
       let best = Infinity,
@@ -133,12 +213,16 @@ function pairRings(from, to) {
         }
       })
       if (index < 0) {
-        leaving.push(a.ring)
+        leaving.push(a.ring, ...a.holes)
         return null
       }
-      return tween(a, remaining.splice(index, 1)[0])
+      return fieldTween(a, remaining.splice(index, 1)[0])
     })
-  return { matched: pairs.filter(Boolean), leaving, entering: remaining.map((b) => b.ring) }
+  return {
+    matched: pairs.filter(Boolean),
+    leaving,
+    entering: remaining.flatMap((b) => [b.ring, ...b.holes]),
+  }
 }
 let morphKey = '',
   morphs = [],
@@ -210,13 +294,18 @@ function interpolateRegions(v) {
   if (a === b) return snapshotAt(a)
   if (morphKey !== a + '/' + b) {
     morphKey = a + '/' + b
-    const names = new Map()
+    const names = new Map(),
+      holes = new Map()
     for (const date of [a, b])
       for (const entry of snapshotAt(date)) {
         const [name, , , parts] = entry
         const key = polityKey(name)
         if (!names.has(key)) names.set(key, { entry, from: [], to: [] })
-        names.get(key)[date === a ? 'from' : 'to'].push(...parts.flat())
+        for (const [outer, ...inner] of parts) {
+          if (!outer) continue
+          holes.set(outer, inner)
+          names.get(key)[date === a ? 'from' : 'to'].push(outer)
+        }
       }
     // A one-to-one rename with the same footprint needs one fill, not two overlapping fades.
     const incoming = [...names.values()].filter((z) => !z.from.length)
@@ -236,9 +325,9 @@ function interpolateRegions(v) {
     }
     morphs = Array.from(names.values(), ({ entry, from, to, successor }) => ({
       successor,
-      original: from,
+      original: from.flatMap((r) => [r, ...holes.get(r)]),
       entry,
-      ...pairRings(from, to),
+      ...pairRings(from, to, holes),
     }))
   }
   return morphs.flatMap(({ entry, matched, entering, leaving, successor, original }) => {
@@ -251,7 +340,7 @@ function interpolateRegions(v) {
         groups.push([...entry.slice(0, 3), [rings], alpha, groups.length === 0, successor, t])
     }
     add(
-      matched.map((f) => f(t)),
+      matched.flatMap((f) => f(t)),
       1,
     )
     add(leaving, 1 - t)

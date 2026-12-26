@@ -41,7 +41,7 @@ const configs = {
     steps: [1, 5, 10, 25, 50, 100, 200, 500, 1000, 2000],
     level: 5,
     home: [26, 32],
-    list: ['terrain', 'borders', 'cities', 'events', 'wars', 'people', 'labels', 'grid'],
+    list: ['terrain', 'borders', 'cities', 'events', 'wars', 'people', 'labels', 'grid', 'satellite'],
   },
   deep: {
     start: -250000000,
@@ -50,10 +50,11 @@ const configs = {
     steps: [0.25, 0.5, 1, 2, 5],
     level: 2,
     home: [2, 53],
-    list: ['terrain', 'shelf', 'ice', 'labels', 'grid'],
+    list: ['terrain', 'shelf', 'ice', 'labels', 'grid', 'satellite'],
   },
 }
 const titles = {
+  satellite: ['Satellite', 'target', '#9db6d2'],
   terrain: ['Terrain', 'mountain', '#94cba4'],
   borders: ['Borders', 'borders', '#ed967b'],
   cities: ['Cities', 'cities', '#f6ca7b'],
@@ -140,12 +141,12 @@ function timeline() {
     mode === 'human'
       ? layers.borders
         ? boundaryCaption()
-        : 'Modern terrain reference'
+        : 'Modern coastline reference'
       : ancient()
         ? 'GPlates · ' + format(-snapshot * 1e6)
         : layers.shelf
           ? 'Estimated sea level · ' + (-seaDrop(-year)).toFixed(1) + ' m'
-          : 'Modern terrain reference'
+          : 'Modern coastline reference'
 }
 function change(v, animate = false) {
   let n = clamp(Math.round(v), config.start, config.end)
@@ -190,6 +191,10 @@ function renderLayers() {
     b.setAttribute('aria-pressed', layers[key])
     b.onclick = () => {
       layers[key] = !layers[key]
+      if (key === 'satellite' || key === 'terrain') {
+        if (layers[key]) layers[key === 'terrain' ? 'satellite' : 'terrain'] = false
+        renderLayers()
+      }
       b.setAttribute('aria-pressed', layers[key])
       closeDetails()
       draw()
@@ -510,7 +515,7 @@ $('#info').onclick = $('#source').onclick = () =>
 <p><b>Human Epoch</b> interpolates shapes between 53 <a href="https://github.com/aourednik/historical-basemaps" target="_blank">Historical Basemaps</a> by André Ourednik and contributors (GPL-3.0). Tints distinguish regions and cultures. Soft edges suggest uncertainty. Intermediate outlines illustrate change. They cannot establish the date of a conquest or treaty.</p>
 <p><b>Geological Time</b> uses years before present (BP) and millions of years ago (Ma). The last 100,000 years use an illustrative sea-level curve over modern Mapzen seabed depths. Ice outlines are schematic. <a href="data/terrain-credits.md">Terrain credits</a></p>
 <p>The older view shows present-day coastlines rotated at 10 million year intervals (Ma) using <a href="https://www.earthbyte.org/update-to-the-muller-et-al-2019-plate-reconstructions/" target="_blank">Müller et al. 2019</a> via GPlates, simplified under CC BY-SA 4.0. Ancient shorelines differed.</p>
-<p>Modern surface · NASA Blue Marble, July 2004. Events, city dates and life routes are selected examples. Search with /.</p>`)
+<p>Atlas · Natural Earth land, water and physical regions with Mapzen elevation bands. Optional satellite imagery · NASA Blue Marble, July 2004. Events, city dates and life routes are selected examples. Search with /.</p>`)
 $('#date').onclick = () => {
   const human = mode === 'human'
   modal(

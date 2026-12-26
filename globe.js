@@ -12,6 +12,7 @@ let mode = 'human',
   dpr
 let layers = {
   terrain: true,
+  satellite: false,
   borders: true,
   cities: true,
   events: true,
@@ -46,6 +47,17 @@ const earth = new THREE.TextureLoader().load(earthImage, () => draw())
 function ancient() {
   return mode === 'deep' && year < -100000
 }
+// Render the SVG with or without the terrain group for the two globe materials.
+function svgTexture(source) {
+  const texture = new THREE.TextureLoader().load(
+    'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(source),
+    () => draw(),
+  )
+  texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
+  return texture
+}
+const baseMap = svgTexture(atlasSVG.replace('<g id="terrain"', '<g display="none" id="terrain"'))
+const terrainMap = svgTexture(atlasSVG)
 const depthTexture = (src) => new THREE.TextureLoader().load(src, () => draw())
 const previousMap = map.cloneNode()
 const previousTexture = new THREE.CanvasTexture(previousMap)
@@ -86,7 +98,8 @@ const uniforms = {
   center: { value: new THREE.Vector2() },
   angle: { value: new THREE.Vector2() },
   radius: { value: 1 },
-  natural: { value: true },
+  cartography: { value: terrainMap },
+  satellite: { value: false },
   deep: { value: false },
 }
 scene.add(
@@ -101,14 +114,15 @@ scene.add(
  uniform sampler2D atlas,earth,depthMap,north,previousAtlas; uniform float drop,previousDrop,progress;
  uniform vec2 center,angle;
  uniform float radius;
- uniform bool natural,deep;
+ uniform sampler2D cartography; uniform bool satellite,deep;
  vec3 surface(vec2 uv,vec4 layer,bool deep,float drop){
    vec3 t=texture2D(earth,uv,-.65).rgb;
 
    float water=smoothstep(.01,.13,t.b-t.r);
    vec3 ocean=vec3(.025,.105,.195)+t*vec3(.39,.55,.47);
    vec3 land=mix(t,vec3(dot(t,vec3(.32,.54,.14))),.25)*1.12+.035;
-   vec3 base=natural?mix(land,ocean,water):vec3(.09,.17,.24);
+   vec3 chart=texture2D(cartography,uv,-.4).rgb;
+   vec3 base=satellite?mix(land,ocean,water):chart;
    if(drop>0.){
  float depth=texture2D(depthMap,uv).r*255.;
  float lat=(uv.y-.5)*3.14159265;
@@ -120,7 +134,7 @@ scene.add(
  }
  if(deep)base=vec3(.04,.16,.26);
    // Clip after sampling so blur and texture filtering cannot smear a border across water.
-   if(political)layer.a*=smoothstep(.5,.8,texture2D(coastline,vec2(uv.x,1.-uv.y)).r);
+   if(political)layer.a*=(chart.b-chart.r>.13?0.:1.)*smoothstep(.5,.8,texture2D(coastline,vec2(uv.x,1.-uv.y)).r);
    vec3 result=mix(base,layer.rgb,layer.a);
    if(humanGrid){
     vec2 grid=uv*vec2(24.,12.);
@@ -159,7 +173,25 @@ let snapshot,
   regions = [],
   hits = [],
   lastKey = ''
-const palette = ['#d7b05e', '#59c4b8', '#b991e6', '#e7986d', '#83bd93', '#86b5e0']
+const palette = [
+  '#d4973f',
+  '#c57854',
+  '#a38fce',
+  '#df9c88',
+  '#7bad81',
+  '#74a6cc',
+  '#8cb158',
+  '#bd7799',
+  '#369e96',
+  '#be935a',
+  '#688aa6',
+  '#d78865',
+  '#ae7888',
+  '#9586ce',
+  '#93b3ae',
+  '#d5a651',
+  '#9b9b61',
+]
 function polygon(rings) {
   const path = new Path2D()
   for (const ring of rings) {
@@ -177,9 +209,10 @@ function paint(path, color, opacity, soft = false, fade = 1) {
   ink.fill(path, 'evenodd')
   if (soft) {
     ink.shadowColor = color
-    ink.shadowBlur = 7
+    ink.shadowBlur = 4
   }
-  ink.globalAlpha = Math.min(0.94, opacity * 2.7) * fade
+  if (mode === 'human' && !layers.satellite) ink.strokeStyle = mixColor(color, '#302938', 0.48)
+  ink.globalAlpha = Math.min(0.86, opacity * 2.2) * fade
   ink.stroke(path)
   ink.shadowBlur = 0
   ink.globalAlpha = 1
@@ -231,7 +264,7 @@ function updateMap() {
           name,
         )
       const major = polityKey(name) === 'Rome' || /Roman Empire|Parthian Empire|^Han$/.test(name)
-      paint(path, color, culture ? 0.075 : major ? 0.55 : 0.31, precision < 3 && !culture, alpha)
+      paint(path, color, culture ? 0.12 : major ? 0.78 : 0.58, precision < 3 && !culture, alpha)
       regions.push({ name, displayName, point, path, color, culture, major, precision, alpha, primary })
     }
   }
@@ -366,7 +399,8 @@ function draw() {
   uniforms.center.value.set(cx * dpr, (innerHeight - cy) * dpr)
   uniforms.angle.value.set(lon * rad, lat * rad)
   uniforms.radius.value = r * dpr
-  uniforms.natural.value = layers.terrain
+  uniforms.cartography.value = layers.terrain ? terrainMap : baseMap
+  uniforms.satellite.value = layers.satellite
   uniforms.deep.value = ancient()
   uniforms.political.value = mode === 'human' && layers.borders
   uniforms.humanGrid.value = mode === 'human' && layers.grid
