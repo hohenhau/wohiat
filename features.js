@@ -201,55 +201,131 @@ event(
   1453,
   'wars',
 )
-function person(kind, n, end, points) {
-  features.push(
-    new Feature(
-      'people',
-      kind,
-      n,
-      points[0][2],
-      end,
-      points,
-      'Lines connect recorded places. A hollow marker shows the last known location during gaps. Multi-year stops indicate a home base, not continuous presence.',
-      'route',
-    ),
+// A residence is a relationship to a milestone, never a continuous position.
+// Other visits and journeys may occur while the residence is active.
+function person(kind, n, end, points, labels, residences = [], via = {}) {
+  const life = new Feature(
+    'people',
+    kind,
+    n,
+    points[0][2],
+    end,
+    points,
+    'Lines link selected milestones. Dashed links lead to later stops.',
+    'route',
   )
+  life.stops = life.coordinates.map((point, i) => ({ point, label: labels[i] }))
+  // Within-year waypoints describe a link without claiming a year-long stay.
+  life.track = life.stops.flatMap(({ point }) => [
+    ...(via[point.startTime] ?? []).map(([x, y]) => SpaceTimeCoordinate.from([x, y, point.startTime])),
+    point,
+  ])
+  life.residences = residences.map(({ index, endTime, place }) => {
+    const stop = life.stops[index]
+    return { stop, place, period: new Temporal({ startTime: stop.point.startTime, endTime }) }
+  })
+  features.push(life)
 }
-person('Naturalist', 'Charles Darwin', 1882, [
-  [-2.75, 52.71, 1809],
-  [-3.19, 55.95, 1825],
-  [0.12, 52.2, 1828],
-  [-4.14, 50.37, 1831],
-  [-43.17, -22.9, 1832],
-  [-71.6, -33, 1834],
-  [-90.5, -0.6, 1835],
-  [151, -34, 1836],
-  [0.05, 51.33, 1842, 1882],
-])
-person('Artist', 'Leonardo da Vinci', 1519, [
-  [10.92, 43.78, 1452],
-  [11.25, 43.77, 1472],
-  [9.19, 45.46, 1482],
-  [11.25, 43.77, 1500],
-  [12.49, 41.9, 1513],
-  [0.99, 47.41, 1516],
-])
-person('Physicist', 'Albert Einstein', 1955, [
-  [9.99, 48.4, 1879],
-  [8.54, 47.37, 1896],
-  [7.45, 46.95, 1902],
-  [14.43, 50.08, 1911],
-  [13.4, 52.52, 1914],
-  [-74.65, 40.35, 1933],
-])
-person('General', 'Alexander the Great', -323, [
-  [22.52, 40.76, -356],
-  [26.68, 40.32, -334],
-  [29.92, 31.2, -331],
-  [52.89, 29.93, -330],
-  [73.7, 32.8, -326],
-  [44.42, 32.54, -323],
-])
+person(
+  'Naturalist',
+  'Charles Darwin',
+  1882,
+  [
+    [-2.75, 52.71, 1809],
+    [-3.19, 55.95, 1825],
+    [0.12, 52.2, 1828],
+    [-4.14, 50.37, 1831],
+    [-43.17, -22.9, 1832],
+    [-71.6, -33, 1834],
+    [-90.5, -0.6, 1835],
+    [-5.07, 50.15, 1836],
+    [-0.12, 51.51, 1837],
+    [0.05, 51.33, 1842],
+    [0.05, 51.33, 1882],
+  ],
+  [
+    'Born in Shrewsbury',
+    'Edinburgh',
+    'Cambridge',
+    'Beagle departs Plymouth',
+    'Rio de Janeiro',
+    'Valparaíso',
+    'Galápagos Islands',
+    'Sydney to Falmouth',
+    'London',
+    'Moved to Down House',
+    'Died at Down House',
+  ],
+  [{ index: 9, endTime: 1882, place: 'Down House' }],
+  {
+    1832: [
+      [-23.51, 14.92],
+      [-38.51, -12.97],
+    ],
+    1834: [
+      [-56.16, -34.9],
+      [-64.3, -42.5],
+      [-68, -55.2],
+      [-73.76, -41.87],
+    ],
+    1835: [[-77.15, -12.06]],
+    1836: [
+      [151.21, -33.87],
+      [147.33, -42.88],
+      [117.88, -35.03],
+      [96.83, -12.16],
+      [57.5, -20.16],
+      [18.42, -33.92],
+      [-5.72, -15.93],
+      [-14.42, -7.93],
+      [-38.51, -12.97],
+      [-34.88, -8.05],
+      [-27.22, 38.65],
+    ],
+  },
+)
+person(
+  'Artist',
+  'Leonardo da Vinci',
+  1519,
+  [
+    [10.92, 43.78, 1452],
+    [11.25, 43.77, 1472],
+    [9.19, 45.46, 1482],
+    [11.25, 43.77, 1500],
+    [12.49, 41.9, 1513],
+    [0.99, 47.41, 1516],
+  ],
+  ['Vinci', 'Florence', 'Milan', 'Florence', 'Rome', 'Amboise'],
+)
+person(
+  'Physicist',
+  'Albert Einstein',
+  1955,
+  [
+    [9.99, 48.4, 1879],
+    [8.54, 47.37, 1896],
+    [7.45, 46.95, 1902],
+    [14.43, 50.08, 1911],
+    [13.4, 52.52, 1914],
+    [-74.65, 40.35, 1933],
+  ],
+  ['Ulm', 'Zürich', 'Bern', 'Prague', 'Berlin', 'Princeton'],
+)
+person(
+  'General',
+  'Alexander the Great',
+  -323,
+  [
+    [22.52, 40.76, -356],
+    [26.68, 40.32, -334],
+    [29.92, 31.2, -331],
+    [52.89, 29.93, -330],
+    [73.7, 32.8, -326],
+    [44.42, 32.54, -323],
+  ],
+  ['Pella', 'Granicus', 'Alexandria', 'Persepolis', 'Hydaspes', 'Babylon'],
+)
 // Illustrative peak ice outlines for the recent geological view.
 const iceFields = [
   [

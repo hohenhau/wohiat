@@ -159,7 +159,8 @@ function change(v, animate = false) {
     blendGeology()
     renderLayers()
   }
-  detail.hidden = true
+  if (selectedLife && selectedLife.visible(year)) refreshLife()
+  else closeDetails()
   draw()
   timeline()
 }
@@ -190,7 +191,7 @@ function renderLayers() {
     b.onclick = () => {
       layers[key] = !layers[key]
       b.setAttribute('aria-pressed', layers[key])
-      detail.hidden = true
+      closeDetails()
       draw()
       timeline()
     }
@@ -200,7 +201,7 @@ function renderLayers() {
 function home() {
   ;[lon, lat] = ancient() ? [12, 5] : config.home
   zoom = mode === 'deep' && !ancient() ? 6 : 1
-  detail.hidden = true
+  closeDetails()
   draw()
 }
 function switchTo(m) {
@@ -389,6 +390,12 @@ canvas.onpointermove = (e) => {
   lat = clamp(b + dy / (size * rad), -90, 90)
   draw()
 }
+function closeDetails() {
+  const redraw = !!selectedLife
+  selectedLife = null
+  detail.hidden = true
+  if (redraw) draw()
+}
 function inspect(title, kind, note) {
   stop()
   detail.hidden = false
@@ -400,32 +407,54 @@ function inspect(title, kind, note) {
     ['p', note],
   ])
     detail.querySelector(sel).textContent = text
-  detail.querySelector('button').onclick = () => (detail.hidden = true)
+  detail.querySelector('button').onclick = () => closeDetails()
 }
-function routeDetail(f, time) {
-  const { status, point } = f.location(time)
-  if (status === 'estimated') return ' Estimated travel between observations.'
-  const interval = point.interval(f)
-  const dates =
-    format(interval.startTime) +
-    (interval.endTime === interval.startTime
-      ? ''
-      : interval.endTime === null
-        ? ' onward'
-        : ' to ' + format(interval.endTime))
-  return status === 'last known'
-    ? ' Last known position from ' + dates + '. Location in ' + format(time) + ' is unknown.'
-    : ' Recorded position for ' + dates + '.'
+function refreshLife() {
+  const f = selectedLife
+  const index = f.coordinates.findLastIndex((p) => p.startTime <= year)
+  const home = f.residences.find((h) => h.period.visible(year))
+  const known = f.location(year).status === 'last known'
+  detail.querySelector('p').textContent =
+    (home
+      ? home.place + ' · home base ' + home.period.startTime + '–' + home.period.endTime + '. '
+      : '') +
+    (known
+      ? 'Hollow marker · last recorded stop, not confirmed whereabouts in ' + format(year) + '.'
+      : f.note)
+  const rows = detail.querySelectorAll('.life-stop')
+  rows.forEach((b, i) => {
+    b.setAttribute('aria-current', i === index ? 'step' : 'false')
+    b.classList.toggle('later', i > index)
+  })
+  const current = rows[index]
+  const list = current.parentElement
+  list.scrollTop = current.offsetTop - list.clientHeight / 2 + current.offsetHeight / 2
 }
 function showFeature(f) {
-  inspect(
-    f.name,
-    f.kind +
-      ' · ' +
-      format(f.startTime) +
-      (f.endTime === null ? ' – ongoing' : f.endTime !== f.startTime ? ' – ' + format(f.endTime) : ''),
-    f.note + (f.shape === 'route' ? routeDetail(f, year) : ''),
-  )
+  const range =
+    format(f.startTime) +
+    (f.endTime === null ? ' – ongoing' : f.endTime !== f.startTime ? ' – ' + format(f.endTime) : '')
+  inspect(f.name, f.kind + ' · ' + range, f.note)
+  if (f.shape !== 'route') return
+  selectedLife = f
+  const list = document.createElement('div')
+  list.className = 'life-stops'
+  for (const { point, label } of f.stops) {
+    const button = document.createElement('button')
+    button.className = 'life-stop'
+    const date = document.createElement('span')
+    date.textContent = point.startTime < 0 ? -point.startTime + ' BCE' : point.startTime
+    button.append(date, label)
+    button.onclick = () => {
+      stop()
+      ;[lon, lat] = point.position
+      change(point.startTime)
+    }
+    list.append(button)
+  }
+  detail.append(list)
+  refreshLife()
+  draw()
 }
 function showArea(a) {
   inspect(
@@ -446,7 +475,7 @@ canvas.onpointerup = (e) => {
   distance = null
   if (!drag || moved) return
   drag = null
-  detail.hidden = true
+  closeDetails()
   let x = e.clientX,
     y = e.clientY
   let hit =
@@ -544,7 +573,9 @@ $('#search').onclick = () => {
     for (let f of matches) {
       const t =
         f.shape === 'route'
-          ? (f.endTime ?? configs.human.end)
+          ? f.visible(configs.human.value)
+            ? configs.human.value
+            : (f.residences[0]?.period.startTime ?? f.endTime ?? configs.human.end)
           : f.visible(configs.human.value)
             ? configs.human.value
             : f.startTime
@@ -556,6 +587,10 @@ $('#search').onclick = () => {
           f.shape === 'area'
             ? Math.min(96, Math.max(4, 4 / Math.abs(f.coordinates[1].longitude - lon)))
             : 1.55
+        if (f.shape === 'route') {
+          zoom = 1
+          config.level = 1
+        }
         change(t)
         showFeature(f)
       })
@@ -624,7 +659,7 @@ $('#search').onclick = () => {
 }
 window.onkeydown = (e) => {
   if (dialog.open) return
-  if (e.key === 'Escape') detail.hidden = true
+  if (e.key === 'Escape') closeDetails()
   if (e.key === ' ' && e.target.tagName !== 'BUTTON') {
     e.preventDefault()
     play()

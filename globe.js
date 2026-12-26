@@ -299,6 +299,65 @@ function invert(x, y) {
   ]
 }
 const colors = { cities: '#ffdb93', events: '#ff896f', wars: '#ff8277', people: '#baadff' }
+let selectedLife = null
+// Project each link on the sphere and stop at the horizon.
+function lifeLine(points, color, dashed = false) {
+  ctx.save()
+  ctx.beginPath()
+  let pen = false,
+    prev
+  for (const [x, y] of points) {
+    const v = new THREE.Vector3().setFromSphericalCoords(1, (90 - y) * rad, x * rad)
+    const steps = prev ? Math.max(1, Math.ceil(prev.angleTo(v) / rad)) : 1
+    for (let j = 1; j <= steps; j++) {
+      const u = prev
+        ? prev
+            .clone()
+            .lerp(v, j / steps)
+            .normalize()
+        : v
+      const [a, b, z] = project([Math.atan2(u.x, u.z) / rad, Math.asin(clamp(u.y, -1, 1)) / rad])
+      if (z > 0) ctx[pen ? 'lineTo' : 'moveTo'](a, b)
+      pen = z > 0
+    }
+    prev = v
+  }
+  if (dashed) {
+    ctx.setLineDash([5, 6])
+    ctx.globalAlpha = 0.72
+  }
+  ctx.strokeStyle = '#17122899'
+  ctx.lineWidth = 4
+  ctx.stroke()
+  ctx.strokeStyle = color
+  ctx.lineWidth = 2
+  ctx.stroke()
+  ctx.restore()
+}
+function drawLife(f, color) {
+  const past = f.track ? f.track.filter((p) => p.startTime <= year).map((p) => p.position) : f.path(year)
+  lifeLine(past, color)
+  if (selectedLife !== f) return
+  lifeLine(
+    [
+      past.at(-1),
+      ...(f.track ?? f.coordinates).filter((p) => p.startTime > year).map((p) => p.position),
+    ],
+    color,
+    true,
+  )
+  for (const { point } of f.stops) {
+    const [x, y, z] = project(point.position)
+    if (z <= 0) continue
+    ctx.beginPath()
+    ctx.arc(x, y, 3.5, 0, Math.PI * 2)
+    ctx.fillStyle = point.startTime <= year ? color : '#202031'
+    ctx.strokeStyle = '#f0e9ff'
+    ctx.lineWidth = 1.3
+    ctx.fill()
+    ctx.stroke()
+  }
+}
 function draw() {
   if (!r) return
   updateMap()
@@ -341,7 +400,8 @@ function draw() {
     for (let f of active) {
       let [x, y, z] = project(f.anchor(year)),
         color = colors[f.layer]
-      if (f.shape !== 'point') {
+      if (f.shape === 'route') drawLife(f, color)
+      if (f.shape === 'area') {
         ctx.beginPath()
         let pen = false
         for (let p of f.path(year)) {
@@ -349,14 +409,12 @@ function draw() {
           if (w > 0) ctx[pen ? 'lineTo' : 'moveTo'](u, v)
           pen = w > 0
         }
-        if (f.shape === 'area') ctx.closePath()
+        ctx.closePath()
         ctx.strokeStyle = color
         ctx.lineWidth = 2
         ctx.stroke()
-        if (f.shape === 'area') {
-          ctx.fillStyle = color + '66'
-          ctx.fill()
-        }
+        ctx.fillStyle = color + '66'
+        ctx.fill()
       }
       if (z < 0.17) continue
       let city = f.layer === 'cities'
