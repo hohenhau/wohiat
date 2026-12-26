@@ -1,4 +1,4 @@
-# wohiat · World Historic Atlas
+# WoHiAt · World Historic Atlas
 
 Open **index.html** in a browser with WebGL 2. Everything loads locally, including the maps. No API key, server or build step is required. For static hosting, serve the repository root.
 
