@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>wohiat · World Historic Atlas</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas id="stars"></canvas><canvas id="globe"></canvas
+    ><canvas
+      id="overlay"
+      aria-label="World globe. Drag to rotate and scroll to zoom."
+      tabindex="0"
+    ></canvas>
+    <header>
+      <div class="brand">
+        <svg
+          viewBox="0 0 42 42"
+          width="43"
+          height="43"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.25"
+        >
+          <g transform="rotate(-25 21 21)">
+            <circle cx="21" cy="21" r="19" />
+            <ellipse cx="21" cy="21" rx="10" ry="19" />
+            <path d="M2 21H40M21 2V40M5 11Q21 17 37 11M5 31Q21 25 37 31" />
+          </g>
+        </svg>
+        <div>wohiat<small>World Historic Atlas</small></div>
+      </div>
+      <nav class="panel">
+        <button data-mode="deep"><i>mountain</i>Deep time</button
+        ><button data-mode="ice"><i>snow</i>Ice age</button
+        ><button data-mode="human"><i>temple</i>Human history</button>
+      </nav>
+      <div class="actions">
+        <button class="panel" title="Search atlas (/)" id="search"><i>search</i></button
+        ><button class="panel" title="About and sources" id="info"><i>info</i></button>
+      </div>
+    </header>
+    <aside class="panel">
+      <button id="fold"><i>layers</i>Layers<i>up</i></button>
+      <div id="layers"></div>
+    </aside>
+    <div id="controls">
+      <button class="panel" id="reset" title="Reset globe"><i>target</i></button>
+      <div class="panel">
+        <button id="plus" title="Zoom in"><i>plus</i></button
+        ><button id="minus" title="Zoom out"><i>minus</i></button>
+      </div>
+      <button class="panel" id="full" title="Fullscreen"><i>full</i></button>
+    </div>
+    <section id="detail" class="panel" hidden></section>
+    <div id="meta"><span id="coords"></span><button id="source"></button></div>
+    <footer class="panel">
+      <div class="bar">
+        <div>
+          <button id="play" title="Play timeline"><i>play</i></button
+          ><button id="speed" title="Playback speed">1×</button>
+        </div>
+        <div>
+          <button id="prev" title="Step back"><i>left</i></button
+          ><button id="date" title="Go to date"></button
+          ><button id="next" title="Step forward"><i>right</i></button>
+        </div>
+        <div>
+          <button id="less" title="Widen time range"><i>minus</i></button><span id="scale"></span
+          ><button id="more" title="Narrow time range"><i>plus</i></button>
+        </div>
+      </div>
+      <canvas id="ruler" tabindex="0" role="slider" aria-label="Timeline"></canvas>
+    </footer>
+    <dialog class="panel">
+      <button id="close" title="Close"><i>x</i></button>
+      <div id="content"></div>
+    </dialog>
+    <script src="vendor/three.js"></script>
+    <script src="data/earth.js"></script>
+    <script src="data/boundaries.js"></script>
+    <script src="data/plates.js"></script>
+    <script src="features.js"></script>
+    <script src="globe.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

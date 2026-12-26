@@ -1,0 +1,508 @@
+const icons = {
+  mountain: 'M2 19L10 4l5 9 2-4 5 10z M7 10l3 2 3-2',
+  snow: 'M12 2v20M3 7l18 10M3 17L21 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l3-1-1-4M18 19l-1-4 3-1M4 14l3 1-1 4M18 5l-1 4 3 1',
+  temple: 'M2 9l10-6 10 6zM5 11v7m5-7v7m4-7v7m5-7v7M2 21h20',
+  search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
+  info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6M12 7v.5',
+  layers: 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+  up: 'M6 15l6-6 6 6',
+  left: 'M15 6l-6 6 6 6',
+  right: 'M9 6l6 6-6 6',
+  plus: 'M4 12h16M12 4v16',
+  minus: 'M4 12h16',
+  x: 'M5 5l14 14M5 19L19 5',
+  target: 'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 1v5m0 12v5M1 12h5m12 0h5',
+  full: 'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',
+  play: 'M7 4l12 8-12 8z',
+  pause: 'M7 5h3v14H7zM14 5h3v14h-3z',
+  borders: 'M2 5l7-2 6 3 7-2v15l-7 2-6-3-7 2zM9 3v15M15 6v15',
+  cities: 'M4 21V8h7v13m0-16V3h8v18M2 21h20M7 12v1m0 3v1M15 7v1m0 3v1m0 3v1',
+  events: 'M5 22V3q4-2 8 0t8 0v11q-4 2-8 0t-8 0',
+  wars: 'M3 3l4 1 13 14-2 2L4 7zM14 20l6-6M3 21l6-6M4 14l6 6M14 9l4-5 3-1-1 4-4 5',
+  people: 'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 1 1 16 0',
+  grid: 'M4 4h16v16H4zM4 12h16M12 4v16',
+}
+function icon(n) {
+  return (
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="' +
+    (['play', 'pause'].includes(n) ? 'currentColor' : 'none') +
+    '" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+    icons[n] +
+    '"/></svg>'
+  )
+}
+document.querySelectorAll('i').forEach((el) => (el.innerHTML = icon(el.textContent)))
+document.querySelectorAll('button[title]').forEach((b) => b.setAttribute('aria-label', b.title))
+const configs = {
+  human: {
+    start: -10000,
+    end: 2026,
+    value: 100,
+    steps: [1, 5, 10, 25, 50, 100, 200, 500, 1000, 2000],
+    level: 5,
+    home: [26, 32],
+    list: ['terrain', 'borders', 'cities', 'events', 'wars', 'people', 'labels', 'grid'],
+  },
+  ice: {
+    start: -100000,
+    end: 0,
+    value: -21000,
+    steps: [100, 500, 1000, 2000, 5000, 10000, 20000],
+    level: 4,
+    home: [-56, 60],
+    list: ['terrain', 'ice', 'shelf', 'labels', 'grid'],
+  },
+  deep: {
+    start: -250,
+    end: 0,
+    value: -200,
+    steps: [10, 20, 50],
+    level: 1,
+    home: [12, 5],
+    list: ['land', 'grid'],
+  },
+}
+const titles = {
+  terrain: ['Terrain', 'mountain', '#94cba4'],
+  borders: ['Borders', 'borders', '#ed967b'],
+  cities: ['Cities', 'cities', '#f6ca7b'],
+  events: ['Events', 'events', '#fd9981'],
+  wars: ['Wars', 'wars', '#e87e84'],
+  people: ['People', 'people', '#c8aeff'],
+  labels: ['Labels', 'temple', '#9abfee'],
+  grid: ['Grid', 'grid', '#9aaec3'],
+  land: ['Continents', 'mountain', '#94cba4'],
+  ice: ['Ice sheets', 'snow', '#b8e3ff'],
+  shelf: ['Land bridges', 'borders', '#e3c293'],
+}
+let config = configs.human,
+  step,
+  tick,
+  speed = 1,
+  timer
+const ruler = $('#ruler'),
+  dialog = $('dialog'),
+  detail = $('#detail')
+function format(v, m = mode) {
+  if (m !== 'human' && !v) return 'Present'
+  return (
+    Math.abs(v).toLocaleString('en-US') +
+    (m === 'deep' ? ' Ma' : m === 'ice' ? ' BP' : v < 0 ? ' BCE' : ' CE')
+  )
+}
+function timeline() {
+  step = config.steps[config.level]
+  const w = ruler.clientWidth,
+    h = ruler.clientHeight,
+    g = ruler.getContext('2d')
+  ruler.width = w * dpr
+  ruler.height = h * dpr
+  g.scale(dpr, dpr)
+  tick = Math.max(88, w / 12)
+  const x = (v) => w / 2 + ((v - year) * tick) / step
+  g.font = '12px sans-serif'
+  g.textAlign = 'center'
+  let count = step === 1 || mode === 'deep' ? 1 : step % 10 ? 5 : 10
+  for (let v = Math.floor((year - (w * step) / tick / 2) / step) * step; x(v) < w; v += step) {
+    for (let j = 0; j < count; j++) {
+      let a = v + (j * step) / count
+      if (a < config.start || a > config.end) continue
+      g.fillStyle = j ? '#516071' : '#a2adbd'
+      g.fillRect(x(a), 7, 1, j ? (j === 5 ? 17 : 10) : 25)
+    }
+    if (
+      v < config.start ||
+      v > config.end ||
+      x(v) < 36 ||
+      x(v) > w - 36 ||
+      (!v && mode === 'human' && step === 1)
+    )
+      continue
+    g.fillStyle = '#bdc7d5'
+    g.fillText(
+      !v && mode === 'human' ? '1 CE' : format(v),
+      x(!v && mode === 'human' ? 1 : v),
+      Math.min(54, h - 8),
+    )
+  }
+  g.fillStyle = '#efc58a'
+  g.fillRect(w / 2 - 1, 2, 2, 35)
+  g.beginPath()
+  g.moveTo(w / 2 - 6, 0)
+  g.lineTo(w / 2 + 6, 0)
+  g.lineTo(w / 2, 9)
+  g.fill()
+  $('#date').innerHTML = format(year).replace(/ (.+)/, ' <span>$1</span>')
+  $('#scale').textContent =
+    step.toLocaleString('en-US') + (mode === 'deep' ? ' Ma' : step === 1 ? ' year' : ' years')
+  for (let [k, v] of Object.entries({
+    min: config.start,
+    max: config.end,
+    now: year,
+    text: format(year),
+  }))
+    ruler.setAttribute('aria-value' + k, v)
+  $('#source').textContent =
+    mode === 'human'
+      ? layers.borders
+        ? 'Boundary map · ' + format(snapshot)
+        : 'Modern terrain reference'
+      : mode === 'ice'
+        ? 'Illustrative ice & land bridges'
+        : 'GPlates · ' + format(snapshot)
+}
+function change(v) {
+  let unit = mode === 'deep' ? 10 : mode === 'ice' ? 100 : 1
+  let n = clamp(Math.round(v / unit) * unit, config.start, config.end)
+  if (mode === 'human' && n === 0) n = v < 0 ? -1 : 1
+  config.value = year = n
+  detail.hidden = true
+  draw()
+  timeline()
+}
+function renderLayers() {
+  $('#layers').replaceChildren()
+  for (let key of config.list) {
+    const b = document.createElement('button'),
+      [title, symbol, color] = titles[key]
+    b.innerHTML = '<i style="color:' + color + '">' + icon(symbol) + '</i>' + title + '<b></b>'
+    b.setAttribute('aria-pressed', layers[key])
+    b.onclick = () => {
+      layers[key] = !layers[key]
+      b.setAttribute('aria-pressed', layers[key])
+      detail.hidden = true
+      draw()
+      timeline()
+    }
+    $('#layers').append(b)
+  }
+}
+function home() {
+  ;[lon, lat] = config.home
+  zoom = 1
+  detail.hidden = true
+  draw()
+}
+function switchTo(m) {
+  stop()
+  mode = m
+  config = configs[m]
+  document.querySelectorAll('nav button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.mode === m)
+    b.setAttribute('aria-pressed', b.dataset.mode === m)
+  })
+  renderLayers()
+  year = config.value
+  home()
+  timeline()
+}
+document.querySelectorAll('nav button').forEach((b) => (b.onclick = () => switchTo(b.dataset.mode)))
+$('#fold').onclick = () => $('aside').classList.toggle('folded')
+if (innerWidth < 761 || innerHeight < 680) $('aside').classList.add('folded')
+$('#reset').onclick = home
+function magnify(factor) {
+  zoom = clamp(zoom * factor, 0.6, 100)
+  draw()
+}
+$('#plus').onclick = () => magnify(1.45)
+$('#minus').onclick = () => magnify(1 / 1.45)
+$('#full').onclick = () =>
+  document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+function scaleBy(dir) {
+  config.level = clamp(config.level + dir, 0, config.steps.length - 1)
+  timeline()
+}
+$('#less').onclick = () => scaleBy(1)
+$('#more').onclick = () => scaleBy(-1)
+function stop() {
+  clearInterval(timer)
+  timer = null
+  $('#play i').innerHTML = icon('play')
+  $('#play').setAttribute('aria-label', 'Play timeline')
+}
+function play() {
+  if (timer) return stop()
+  if (year === config.end) change(config.start)
+  $('#play i').innerHTML = icon('pause')
+  $('#play').setAttribute('aria-label', 'Pause timeline')
+  timer = setInterval(
+    () => {
+      change(year + (mode === 'deep' ? 10 : Math.max(mode === 'ice' ? 100 : 1, Math.round(step / 10))))
+      if (year === config.end) stop()
+    },
+    (mode === 'deep' ? 1000 : 240) / speed,
+  )
+}
+$('#play').onclick = play
+$('#speed').onclick = () => {
+  speed = speed === 4 ? 0.5 : speed * 2
+  $('#speed').textContent = speed + '×'
+  if (timer) {
+    stop()
+    play()
+  }
+}
+function advance(dir) {
+  stop()
+  change(
+    mode === 'human' && year === -dir
+      ? dir
+      : year + dir * (mode === 'deep' ? 10 : mode === 'ice' ? 100 : 1),
+  )
+}
+$('#next').onclick = () => advance(1)
+$('#prev').onclick = () => advance(-1)
+let scrub
+ruler.onpointerdown = (e) => {
+  stop()
+  ruler.setPointerCapture(e.pointerId)
+  scrub = [year, e.clientX]
+}
+ruler.onpointermove = (e) => {
+  if (scrub) change(scrub[0] + ((scrub[1] - e.clientX) * step) / tick)
+}
+ruler.onpointerup = (e) => {
+  if (scrub && Math.abs(e.clientX - scrub[1]) < 4)
+    change(scrub[0] + ((e.clientX - innerWidth / 2) * step) / tick)
+  scrub = null
+}
+ruler.onpointercancel = () => (scrub = null)
+$('footer').onwheel = (e) => {
+  e.preventDefault()
+  stop()
+  const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+  if (e.ctrlKey) scaleBy(Math.sign(d))
+  else if (d) {
+    const amount = Math.max(mode === 'deep' ? 10 : mode === 'ice' ? 100 : 1, (Math.abs(d) * step) / tick)
+    change(mode === 'human' && year === 1 && d < 0 && amount < 1.5 ? -1 : year + Math.sign(d) * amount)
+  }
+}
+canvas.onwheel = (e) => {
+  e.preventDefault()
+  magnify(Math.exp(-e.deltaY * 0.0017))
+}
+let drag,
+  moved,
+  pointers = new Map(),
+  distance
+canvas.onpointerdown = (e) => {
+  canvas.setPointerCapture(e.pointerId)
+  pointers.set(e.pointerId, e)
+  drag = [e.clientX, e.clientY, lon, lat, r]
+  moved = false
+}
+canvas.onpointermove = (e) => {
+  if (!pointers.has(e.pointerId)) return
+  pointers.set(e.pointerId, e)
+  if (pointers.size === 2) {
+    let [a, b] = pointers.values(),
+      d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+    if (distance && d) magnify(d / distance)
+    distance = d
+    drag = null
+    moved = true
+    return
+  }
+  if (!drag) return
+  const [x, y, a, b, size] = drag,
+    dx = e.clientX - x,
+    dy = e.clientY - y
+  if (Math.hypot(dx, dy) > 3) moved = true
+  if (!moved) return
+  lon = ((((a - dx / (size * rad * Math.max(0.28, Math.cos(b * rad))) + 180) % 360) + 360) % 360) - 180
+  lat = clamp(b + dy / (size * rad), -90, 90)
+  draw()
+}
+function inspect(title, kind, note) {
+  stop()
+  detail.hidden = false
+  detail.innerHTML =
+    '<button aria-label="Close details"><i>' + icon('x') + '</i></button><small></small><h2></h2><p></p>'
+  for (let [sel, text] of [
+    ['small', kind],
+    ['h2', title],
+    ['p', note],
+  ])
+    detail.querySelector(sel).textContent = text
+  detail.querySelector('button').onclick = () => (detail.hidden = true)
+}
+function showFeature(f) {
+  inspect(
+    f.name,
+    f.kind + ' · ' + format(f.start) + (f.end !== f.start ? ' – ' + format(f.end) : ''),
+    f.note,
+  )
+}
+function showArea(a) {
+  inspect(
+    a.name,
+    'Boundary map · ' + format(snapshot),
+    'Historical Basemaps · ' +
+      (a.precision < 3 ? 'Approximate extent with softened edges.' : 'Generalized outline.') +
+      ' The selected year is ' +
+      format(year) +
+      '.',
+  )
+}
+canvas.onpointerup = (e) => {
+  pointers.delete(e.pointerId)
+  distance = null
+  if (!drag || moved) return
+  drag = null
+  detail.hidden = true
+  let x = e.clientX,
+    y = e.clientY
+  let hit =
+    hits.find((h) => Math.hypot(h.x - x, h.y - y) < 11) ||
+    hits.find((h) => Math.abs(h.y - y - 14) < 8 && Math.abs(h.x - x) < h.f.name.length * 3.4)
+  if (hit) return showFeature(hit.f)
+  let p = invert(x, y)
+  if (p) {
+    let a = regions.find((a) =>
+      ink.isPointInPath(a.path, ((p[0] + 180) * W) / 360, ((90 - p[1]) * W) / 360, 'evenodd'),
+    )
+    if (a) showArea(a)
+  }
+}
+canvas.onpointercancel = (e) => {
+  pointers.delete(e.pointerId)
+  drag = null
+  distance = null
+}
+function modal(html) {
+  stop()
+  $('#content').innerHTML = html
+  dialog.showModal()
+}
+$('#close').onclick = () => dialog.close()
+$('#info').onclick = $('#source').onclick = () =>
+  modal(`
+<h2>World Historic Atlas</h2>
+<p>Drag the globe to rotate. Scroll or pinch to zoom. Drag or scroll the ruler to travel through time. Click the date to jump, or use the arrow keys to step.</p>
+<p><b>Human history</b> uses the nearest of 53 <a href="https://github.com/aourednik/historical-basemaps" target="_blank">Historical Basemaps</a> by André Ourednik and contributors (GPL-3.0). Tints distinguish regions and cultures. Soft edges suggest uncertainty. Dates outside the snapshots are approximate.</p>
+<p><b>Ice age</b> uses schematic outlines scaled around 21,000 years before present (BP). These are illustrative, not measurements.</p>
+<p><b>Deep time</b> shows present-day coastlines rotated at 10 million year intervals (Ma) using <a href="https://www.earthbyte.org/update-to-the-muller-et-al-2019-plate-reconstructions/" target="_blank">Müller et al. 2019</a> via GPlates, simplified under CC BY-SA 4.0. Ancient shorelines differed.</p>
+<p>Modern surface · NASA Blue Marble, July 2004. Events, city dates and life routes are selected examples. Search with /.</p>`)
+$('#date').onclick = () => {
+  const human = mode === 'human'
+  modal(
+    '<h2>Go to date</h2><form><p>' +
+      (human
+        ? 'Enter a year from −10000 to 2026. Use negative years for BCE.'
+        : mode === 'deep'
+          ? 'Millions of years ago, in steps of 10.'
+          : 'Years before present, in steps of 100.') +
+      '</p><input required aria-label="Year" type="number" min="' +
+      (human ? config.start : 0) +
+      '" max="' +
+      (human ? 2026 : -config.start) +
+      '" step="' +
+      (human ? 1 : mode === 'deep' ? 10 : 100) +
+      '" value="' +
+      (human ? year : -year) +
+      '"><button>Go to date →</button></form>',
+  )
+  const input = $('input')
+  input.select()
+  input.oninput = () => input.setCustomValidity(human && +input.value === 0 ? 'Use 1 or −1.' : '')
+  $('form').onsubmit = (e) => {
+    e.preventDefault()
+    change(+input.value * (human ? 1 : -1))
+    dialog.close()
+  }
+}
+$('#search').onclick = () => {
+  modal(
+    '<h2>Search atlas</h2><input placeholder="Places, people, events or regions" aria-label="Search atlas"><div id="results"></div>',
+  )
+  const input = $('input')
+  input.focus()
+  input.oninput = () => {
+    const q = input.value.toLowerCase().trim(),
+      results = $('#results')
+    results.replaceChildren()
+    function row(name, date, go) {
+      let b = document.createElement('button')
+      b.textContent = name
+      let s = document.createElement('span')
+      s.textContent = date
+      b.append(s)
+      b.onclick = () => {
+        dialog.close()
+        go()
+      }
+      results.append(b)
+    }
+    const matches = features.filter((f) =>
+      q
+        ? f.name.toLowerCase().includes(q)
+        : [
+            'Battle of the Somme',
+            'Charles Darwin',
+            'Atomic bombing of Hiroshima',
+            'Assassination of Franz Ferdinand',
+            'Rome',
+          ].includes(f.name),
+    )
+    for (let f of matches) {
+      const t =
+        f.shape === 'route' ? f.end : f.visible(configs.human.value) ? configs.human.value : f.start
+      row(f.name, format(t, 'human'), () => {
+        layers[f.layer] = true
+        switchTo('human')
+        ;[lon, lat] = f.anchor(t)
+        zoom =
+          f.shape === 'area' ? Math.min(96, Math.max(4, 4 / Math.abs(f.vertices[1][0] - lon))) : 1.55
+        change(t)
+        showFeature(f)
+      })
+    }
+    const seen = new Set()
+    for (let t of [...years].sort(
+      (a, b) => Math.abs(a - configs.human.value) - Math.abs(b - configs.human.value),
+    )) {
+      for (let [n, , p] of boundaries[t]) {
+        if (seen.has(n) || !(q ? n.toLowerCase().includes(q) : n === 'Roman Empire')) continue
+        seen.add(n)
+        row(n, format(t, 'human'), () => {
+          layers.borders = true
+          switchTo('human')
+          ;[lon, lat] = p
+          zoom = 1.45
+          change(t)
+          showArea(regions.find((a) => a.name === n))
+        })
+        if (seen.size === 30) return
+      }
+    }
+    if ('last glacial maximum ice age'.includes(q))
+      row('Last Glacial Maximum', '21,000 BP', () => {
+        switchTo('ice')
+        change(-21000)
+      })
+    if ('pangaea pangea deep time'.includes(q))
+      row('Pangaea', '200 Ma', () => {
+        switchTo('deep')
+        change(-200)
+      })
+    if (!results.children.length) results.textContent = 'No matches in this collection.'
+  }
+  input.oninput()
+}
+window.onkeydown = (e) => {
+  if (dialog.open) return
+  if (e.key === 'Escape') detail.hidden = true
+  if (e.key === ' ' && e.target.tagName !== 'BUTTON') {
+    e.preventDefault()
+    play()
+  }
+  if (e.key === '/') {
+    e.preventDefault()
+    $('#search').click()
+  }
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') advance(e.key === 'ArrowLeft' ? -1 : 1)
+  if (e.key === '+' || e.key === '-') magnify(e.key === '+' ? 1.3 : 1 / 1.3)
+}
+window.onresize = fit
+switchTo('human')
+fit()

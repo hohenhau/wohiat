@@ -1,0 +1,272 @@
+// Signed calendar years. A point, a dated path and a closed footprint share
+// the same [longitude, latitude, year] vertices and inclusive validity interval.
+class Feature {
+  constructor(layer, kind, name, start, end, vertices, note = '', shape = 'point') {
+    Object.assign(this, { layer, kind, name, start, end, vertices, note, shape })
+  }
+  visible(year) {
+    return year >= this.start && year <= this.end
+  }
+  path(year) {
+    return this.vertices.filter((p) => p[2] <= year)
+  }
+  anchor(year) {
+    return this.shape === 'route' ? this.path(year).at(-1) : this.vertices[0]
+  }
+}
+const cities = [
+  ['Rome', 12.49, 41.9, -700],
+  ['Alexandria', 29.92, 31.2, -331],
+  ['Ctesiphon', 44.58, 33.09, -100, 750],
+  ['Carthage', 10.32, 36.85, -800, 698],
+  ['Athens', 23.73, 37.98, -2000],
+  ['Meroë', 33.72, 16.94, -600, 350],
+  ['Londinium', -0.1, 51.51, 50, 410],
+  ['London', -0.1, 51.51, 900],
+  ['Byzantium', 28.97, 41, -650, 329],
+  ['Constantinople', 28.97, 41, 330, 1453],
+  ['Istanbul', 28.97, 41, 1454],
+  ['Persepolis', 52.89, 29.93, -510, -330],
+  ['Jerusalem', 35.22, 31.78, -1500],
+  ['Babylon', 44.42, 32.54, -1800, 50],
+  ['Memphis', 31.25, 29.85, -2800, -1],
+  ['Ur', 46.1, 30.96, -3500, -500],
+  ['Mohenjo-daro', 68.14, 27.33, -2500, -1900],
+  ['Petra', 35.44, 30.33, -300, 600],
+  ['Luoyang', 112.45, 34.62, -700],
+  ['Pataliputra', 85.14, 25.6, -450, 600],
+  ['Teotihuacan', -98.84, 19.69, -50, 550],
+  ['Kyoto', 135.76, 35.01, 794],
+  ['Paris', 2.35, 48.85, 400],
+  ['Baghdad', 44.37, 33.32, 762],
+  ['Cairo', 31.24, 30.04, 970],
+  ['Timbuktu', -3, 16.77, 1200],
+  ['Cusco', -71.97, -13.52, 1200],
+  ['Tenochtitlan', -99.13, 19.43, 1325, 1521],
+  ['New York', -74, 40.71, 1664],
+  ['Tokyo', 139.69, 35.68, 1868],
+  ['Sydney', 151.21, -33.87, 1788],
+]
+const features = cities.map(
+  ([n, x, y, a, b = 2026]) =>
+    new Feature(
+      'cities',
+      'City',
+      n,
+      a,
+      b,
+      [[x, y, a]],
+      'Dates indicate approximate atlas coverage for this place name.',
+    ),
+)
+function event(name, year, x, y, note, radius = 0, end = year, layer = 'events') {
+  const points = [[x, y, year]]
+  if (radius)
+    for (let i = 0; i < 48; i++) {
+      const a = (i * Math.PI) / 24
+      points.push([
+        x + (radius * Math.cos(a)) / (111 * Math.cos((y * Math.PI) / 180)),
+        y + (radius * Math.sin(a)) / 111,
+        year,
+      ])
+    }
+  features.push(
+    new Feature(
+      layer,
+      layer === 'wars' ? 'Conflict' : 'Event',
+      name,
+      year,
+      end,
+      points,
+      note,
+      radius ? 'area' : 'point',
+    ),
+  )
+}
+event(
+  'Assassination of Franz Ferdinand',
+  1914,
+  18.428,
+  43.858,
+  '28 June 1914 · Sarajevo. Archduke Franz Ferdinand and Sophie were killed near the Latin Bridge.',
+)
+event(
+  'Battle of the Somme',
+  1916,
+  2.73,
+  50.02,
+  'July–November 1916 · A schematic 18 km area around the battlefield in northern France.',
+  18,
+  1916,
+  'wars',
+)
+event(
+  'Atomic bombing of Hiroshima',
+  1945,
+  132.454,
+  34.395,
+  '6 August 1945 · A 2 km circle for orientation only. It does not model damage or exposure.',
+  2,
+)
+event('Eruption of Vesuvius', 79, 14.43, 40.82, 'The eruption buried Pompeii and Herculaneum.')
+event('Assassination of Julius Caesar', -44, 12.477, 41.895, '15 March 44 BCE · Rome.')
+event(
+  'Battle of Actium',
+  -31,
+  20.72,
+  38.94,
+  'Naval battle off western Greece. Approximate location.',
+  12,
+  -31,
+  'wars',
+)
+event(
+  'First Dacian War',
+  101,
+  23.3,
+  45.62,
+  'A schematic area around the Dacian heartland.',
+  115,
+  102,
+  'wars',
+)
+event(
+  'Fall of Constantinople',
+  1453,
+  28.97,
+  41,
+  '29 May 1453 · Ottoman forces took the city.',
+  7,
+  1453,
+  'wars',
+)
+function person(kind, n, end, points) {
+  features.push(
+    new Feature(
+      'people',
+      kind,
+      n,
+      points[0][2],
+      end,
+      points,
+      'Selected milestones only. Lines connect documented places and the marker stays at the most recent milestone.',
+      'route',
+    ),
+  )
+}
+person('Naturalist', 'Charles Darwin', 1882, [
+  [-2.75, 52.71, 1809],
+  [-3.19, 55.95, 1825],
+  [0.12, 52.2, 1828],
+  [-4.14, 50.37, 1831],
+  [-43.17, -22.9, 1832],
+  [-71.6, -33, 1834],
+  [-90.5, -0.6, 1835],
+  [151, -34, 1836],
+  [0.05, 51.33, 1842],
+])
+person('Artist', 'Leonardo da Vinci', 1519, [
+  [10.92, 43.78, 1452],
+  [11.25, 43.77, 1472],
+  [9.19, 45.46, 1482],
+  [11.25, 43.77, 1500],
+  [12.49, 41.9, 1513],
+  [0.99, 47.41, 1516],
+])
+person('Physicist', 'Albert Einstein', 1955, [
+  [9.99, 48.4, 1879],
+  [8.54, 47.37, 1896],
+  [7.45, 46.95, 1902],
+  [14.43, 50.08, 1911],
+  [13.4, 52.52, 1914],
+  [-74.65, 40.35, 1933],
+])
+person('General', 'Alexander the Great', -323, [
+  [22.52, 40.76, -356],
+  [26.68, 40.32, -334],
+  [29.92, 31.2, -331],
+  [52.89, 29.93, -330],
+  [73.7, 32.8, -326],
+  [44.42, 32.54, -323],
+])
+// Illustrative peak ice and exposed shelf outlines. Used only in Ice age mode.
+const iceFields = [
+  [
+    [-152, 62],
+    [-140, 68],
+    [-125, 70],
+    [-99, 75],
+    [-76, 81],
+    [-62, 74],
+    [-63, 63],
+    [-53, 53],
+    [-63, 45],
+    [-74, 40.7],
+    [-83, 40],
+    [-90, 38],
+    [-97, 43],
+    [-111, 49],
+    [-123, 47],
+    [-132, 55],
+  ],
+  [
+    [-10, 52],
+    [-9, 59],
+    [3, 63],
+    [10, 71],
+    [18, 79],
+    [55, 79],
+    [70, 72],
+    [56, 65],
+    [43, 61],
+    [34, 56],
+    [17, 52],
+    [8, 54],
+    [1, 58],
+    [-2, 53],
+  ],
+  [
+    [-75, -39],
+    [-70, -43],
+    [-68, -53],
+    [-72, -55],
+    [-76, -48],
+  ],
+]
+const shelves = [
+  [
+    [-180, 70],
+    [-163, 67],
+    [-157, 59],
+    [-171, 55],
+    [-180, 57],
+  ],
+  [
+    [180, 70],
+    [166, 68],
+    [165, 61],
+    [180, 57],
+  ],
+  [
+    [1, 51],
+    [8, 54],
+    [9, 57],
+    [1, 57],
+    [-2, 54],
+  ],
+  [
+    [101, 10],
+    [109, 9],
+    [119, 5],
+    [115, -7],
+    [105, -7],
+    [100, 1],
+  ],
+  [
+    [133, -11],
+    [139, -4],
+    [148, -8],
+    [144, -16],
+    [138, -18],
+  ],
+]
