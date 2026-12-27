@@ -106,12 +106,87 @@ class Border extends Temporal {
     return new Border({ id, segments: [{ segment: new BoundarySegment({ id, coordinates }) }] })
   }
 }
+const palette = [
+  '#d4973f',
+  '#c57854',
+  '#a38fce',
+  '#df9c88',
+  '#7bad81',
+  '#74a6cc',
+  '#8cb158',
+  '#bd7799',
+  '#369e96',
+  '#be935a',
+  '#688aa6',
+  '#d78865',
+  '#ae7888',
+  '#9586ce',
+  '#93b3ae',
+  '#d5a651',
+  '#9b9b61',
+]
+function zoneColor(name) {
+  let hash = 0
+  for (const c of name) hash = (hash * 31 + c.charCodeAt(0)) >>> 0
+  return name === 'Roman Empire'
+    ? '#ff785e'
+    : name === 'Parthian Empire'
+      ? '#efb753'
+      : palette[hash % palette.length]
+}
+const powerColors = new Map(
+  Object.entries({
+    'United Kingdom': '#d87582',
+    'England and Ireland': '#d87582',
+    France: '#638dcc',
+    'German Empire': '#827497',
+    Germany: '#827497',
+    Belgium: '#e6bb54',
+    Portugal: '#539d80',
+    Spain: '#db9147',
+    Netherlands: '#dd7946',
+    Italy: '#8dbb66',
+    'United States': '#51999f',
+    'Empire of Japan': '#c95a59',
+    Denmark: '#95527b',
+  }),
+)
+
+// Regions share one palette entry even when their borders and names differ.
+class Territory {
+  static registry = new Map()
+  static forRegion(name, date) {
+    const owner = typeof affiliations === 'undefined' ? name : (affiliations[date]?.[name] ?? name)
+    const id =
+      owner === 'Dutch Republic'
+        ? 'Netherlands'
+        : owner === 'United States of America'
+          ? 'United States'
+          : owner
+    if (!this.registry.has(id))
+      this.registry.set(id, new Territory(id, powerColors.get(id) ?? zoneColor(id)))
+    return this.registry.get(id)
+  }
+  constructor(id, color) {
+    this.id = id
+    this.color = color
+  }
+  colorAt(year) {
+    return appearance(this.id, year, this.color).color
+  }
+}
 class Region extends Temporal {
-  constructor({ id, name, borders, control = 1, ...dates }) {
+  constructor({ id, name, borders, control = 1, affiliation, ...dates }) {
     super(dates)
     if (!Number.isFinite(control) || control < 0 || control > 1)
       throw new RangeError('Control must be between 0 and 1')
-    Object.assign(this, { id, name, borders, control })
+    Object.assign(this, {
+      id,
+      name,
+      borders,
+      control,
+      affiliation: affiliation ?? (name ? Territory.forRegion(name, dates.startTime) : null),
+    })
   }
   ringsAt(time, parent) {
     if (!this.visible(time, parent)) return []

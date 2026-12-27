@@ -102,6 +102,7 @@ function projectAtlas() {
       [innerWidth + pad, innerHeight + pad],
     ])
   framePaths = new WeakMap()
+  islandViews.clear()
   dryLand = null
   const shore = projectRings(physicalData.shore)
   const lakes = projectRings(physicalData.lakes)
@@ -226,6 +227,9 @@ function featherFill(precision) {
   }
   stage.restore()
 }
+function territoryOpacity(a) {
+  return a.alpha * (a.culture ? 0.12 : a.major ? 0.83 : 0.65)
+}
 function drawTerritories() {
   const c = politicalInk
   c.resetTransform()
@@ -236,7 +240,11 @@ function drawTerritories() {
   for (const { date, weight } of frames) {
     if (!layers.terrain && date !== selected) continue
     const entries = regionPaths(date === null ? interpolateRegions(shown) : snapshotAt(date), date)
-    if (date === selected) regions = entries
+    const islands = islandAreas(date, entries)
+    if (date === selected) {
+      regions = entries
+      islandHits = islands
+    }
     if (!layers.terrain) continue
     stage.setTransform(dpr, 0, 0, dpr, 0, 0)
     stage.clearRect(0, 0, innerWidth + 1, innerHeight + 1)
@@ -249,18 +257,27 @@ function drawTerritories() {
         haze.clearRect(0, 0, innerWidth + 1, innerHeight + 1)
       }
       for (const a of group) {
-        ink.globalAlpha = a.alpha * (a.culture ? 0.12 : a.major ? 0.83 : 0.65)
+        ink.globalAlpha = territoryOpacity(a)
         ink.fillStyle = a.color
         ink.fill(a.path, 'evenodd')
       }
       if (ink === haze) featherFill(precision)
     }
+    paintIslands(islands)
     c.globalCompositeOperation = 'lighter'
     c.globalAlpha = weight
     c.drawImage(staging, 0, 0)
   }
   c.globalCompositeOperation = 'source-over'
   c.setTransform(dpr, 0, 0, dpr, 0, 0)
+  c.save()
+  // Suppress simplified inland outlines on a whole affiliated island.
+  if (islandHits.length) {
+    const outside = new Path2D()
+    outside.rect(0, 0, innerWidth, innerHeight)
+    for (const a of islandHits) outside.addPath(a.path)
+    c.clip(outside, 'evenodd')
+  }
   c.lineJoin = 'round'
   c.lineWidth = 1.15
   for (const a of regions) {
@@ -270,6 +287,7 @@ function drawTerritories() {
     c.strokeStyle = layers.satellite ? a.color : mixColor(a.color, '#302938', 0.55)
     c.stroke(a.path)
   }
+  c.restore()
   c.globalAlpha = 1
   c.globalCompositeOperation = 'destination-in'
   c.fill(shorePath, 'evenodd')

@@ -160,25 +160,6 @@ let snapshot,
   regions = [],
   hits = [],
   lastKey = ''
-const palette = [
-  '#d4973f',
-  '#c57854',
-  '#a38fce',
-  '#df9c88',
-  '#7bad81',
-  '#74a6cc',
-  '#8cb158',
-  '#bd7799',
-  '#369e96',
-  '#be935a',
-  '#688aa6',
-  '#d78865',
-  '#ae7888',
-  '#9586ce',
-  '#93b3ae',
-  '#d5a651',
-  '#9b9b61',
-]
 function polygon(rings) {
   const path = new Path2D()
   for (const ring of rings) {
@@ -204,15 +185,6 @@ function paint(path, color, opacity, soft = false, fade = 1) {
   ink.shadowBlur = 0
   ink.globalAlpha = 1
 }
-function zoneColor(name) {
-  let hash = 0
-  for (const c of name) hash = (hash * 31 + c.charCodeAt(0)) >>> 0
-  return name === 'Roman Empire'
-    ? '#ff785e'
-    : name === 'Parthian Empire'
-      ? '#efb753'
-      : palette[hash % palette.length]
-}
 function updateMap() {
   snapshot =
     mode === 'human'
@@ -230,6 +202,7 @@ function updateMap() {
   const enteringHuman = !lastKey || !lastKey.startsWith('human,')
   lastKey = key
   regions = []
+  islandHits = []
   if (mode === 'human') {
     if (layers.borders) drawTerritories()
     if (enteringHuman) {

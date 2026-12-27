@@ -373,6 +373,15 @@ $('footer').onwheel = (e) => {
     else moveRuler(year, Math.sign(d) * Math.max(1, (Math.abs(d) * step) / tick))
   }
 }
+canvas.ondblclick = (e) => {
+  if (moved || e.button !== 0) return
+  const target = invert(e.clientX, e.clientY)
+  if (!target) return
+  e.preventDefault()
+  closeDetails()
+  ;[lon, lat] = target
+  magnify(2)
+}
 canvas.onwheel = (e) => {
   e.preventDefault()
   magnify(Math.exp(-e.deltaY * 0.0017))
@@ -482,7 +491,7 @@ function showArea(a) {
     (polityKey(a.name) === 'Rome'
       ? 'Julius Caesar was assassinated in 44 BCE. The atlas marks the start of imperial rule in 27 BCE, when the Senate gave Octavian the title Augustus. '
       : '') +
-      'Historical Basemaps · ' +
+      (a.island ? 'Island affiliation · ' + a.affiliation.id + '. ' : 'Historical Basemaps · ') +
       (a.precision < 3
         ? 'Approximate extent. The colour fades where the boundary is uncertain.'
         : 'Generalized outline.') +
@@ -505,9 +514,11 @@ canvas.onpointerup = (e) => {
   if (hit) return showFeature(hit.f)
   let p = invert(x, y)
   if (p && onMapLand(x, y)) {
-    let a = regions.find(
-      (a) => a.alpha > 0.1 && politicalInk.isPointInPath(a.path, x * dpr, y * dpr, 'evenodd'),
-    )
+    let a =
+      islandHits.find((a) => politicalInk.isPointInPath(a.path, x * dpr, y * dpr, 'evenodd')) ??
+      regions.find(
+        (a) => a.alpha > 0.1 && politicalInk.isPointInPath(a.path, x * dpr, y * dpr, 'evenodd'),
+      )
     if (a) showArea(a)
   }
 }
@@ -525,7 +536,7 @@ $('#close').onclick = () => dialog.close()
 $('#info').onclick = $('#source').onclick = () =>
   modal(`
 <h2>World Historic Atlas</h2>
-<p>Drag the globe to rotate. Scroll or pinch to zoom. Drag or scroll the ruler to travel through time. Click the date to jump. In the Human Epoch, click or hold one, two or three chevrons to move 1, 10 or 100 years in either direction.</p>
+<p>Drag the globe to rotate. Scroll or pinch to zoom. Double-click to centre and zoom in. Drag or scroll the ruler to travel through time. Click the date to jump. In the Human Epoch, click or hold one, two or three chevrons to move 1, 10 or 100 years in either direction.</p>
 <p><b>Human Epoch</b> uses 53 <a href="https://github.com/aourednik/historical-basemaps" target="_blank">Historical Basemaps</a> by André Ourednik and contributors (GPL-3.0). Tints distinguish regions and cultures. Maps at least 20 years apart blend colors. Outlines and labels follow the nearer map. Shorter gaps use estimated border movement. They cannot establish the date of a conquest or treaty.</p>
 <p><b>Geological Time</b> uses years before present (BP) and millions of years ago (Ma). The last 100,000 years use an illustrative sea-level curve over modern Mapzen seabed depths. Ice outlines are schematic. <a href="data/terrain-credits.md">Terrain credits</a></p>
 <p>The older view shows present-day coastlines rotated at 10 million year intervals (Ma) using <a href="https://www.earthbyte.org/update-to-the-muller-et-al-2019-plate-reconstructions/" target="_blank">Müller et al. 2019</a> via GPlates, simplified under CC BY-SA 4.0. Ancient shorelines differed.</p>

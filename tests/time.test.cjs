@@ -244,10 +244,10 @@ test('the Russian mainland survives the transition with one primary label and st
 })
 test('colonies use their governing colour while retaining local names', () => {
   const color = vm.runInNewContext(
-    ['data/boundaries', 'data/affiliations', 'morph']
+    ['data/boundaries', 'data/affiliations', 'temporal', 'morph']
       .map((n) => fs.readFileSync(__dirname + '/../' + n + '.js', 'utf8'))
       .join('\n') + ';mapColor',
-    { zoneColor: () => '#123456', years: [1914, 1920] },
+    { years: [1914, 1920] },
   )
   for (const [year, colony, parent] of [
     [1700, 'New France', 'France'],

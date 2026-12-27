@@ -1,5 +1,7 @@
 # WoHiAt · World Historic Atlas
 
+Double-click a point on the globe to centre it and zoom in 2×.
+
 Open **index.html** in a browser with WebGL 2. Everything loads locally, including the maps. No API key, server or build step is required. For static hosting, serve the repository root.
 
 ![The globe at 100 CE with Roman and Parthian territory](preview.jpg)
@@ -19,6 +21,14 @@ To regenerate, run `scripts/atlas.py` with Python, shapely, Pillow, numpy and co
 The 100 rivers are ranked by summed mapped length in [Natural Earth 1:10m rivers and lake centerlines](https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-rivers-lake-centerlines/) (public domain). The build groups alternate names and connected sections by river number, includes mapped branches and lake crossings, and measures spherical distances before simplifying. Generalization, missing reaches and branching affect rank. This is a selection from the dataset, not an official ranking by discharge or source-to-mouth distance.
 
 To rebuild with Python and Shapely, download the [source GeoJSON](https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_rivers_lake_centerlines.geojson) and run `python3 scripts/rivers.py /path/to/ne_10m_rivers_lake_centerlines.geojson`.
+
+## Island affiliations
+
+Each named Region links to a Territory with a shared palette colour. A region can retain a local name, such as French Polynesia, while sharing France’s colour. Click an island to inspect the affiliation. The dated links in `data/islands.js` reuse the physical SVG shore rings, so they also work for islands too small to appear in the political file. The renderer replaces partial coverage inside the island, preventing a second translucent fill. Turning Terrain off still hides all territory fills.
+
+To rebuild, install Shapely 2 and NumPy, download [Natural Earth 1:10m countries](https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries.geojson) and run `python3 scripts/islands.py countries.json` after rebuilding the atlas or boundaries. IDs depend on SVG ring order. Each date starts with the historical polygons. The script considers whole islands below two square degrees where a single historical region covers at least half the area and no other region covers more than one percent. It supplements them with [Natural Earth country data](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-countries/) for recent maps and selected dated groups including [Alaska](https://history.state.gov/milestones/1866-1898/alaska-purchase) and [Hawaii](https://history.state.gov/countries/hawaii). Two remote islets use locations from [GeoNames](https://www.geonames.org/4032413/niuatoputapu-island.html) and [Getty TGN](https://www.getty.edu/vow/TGNFullDisplay?english=Y&find=&nation=vietnam&place=&subjectid=1009437).
+
+For tiny islets below 0.01 square degrees lacking a clear country polygon, the build accepts a single country within 0.2 degrees if no competing historical area is mapped. This is an estimate. Unresolved or divided islands retain original political coverage. Dates use the available snapshots and atlas transitions, so a change of administration may appear gradually.
 
 ## Political colours
 

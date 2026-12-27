@@ -395,34 +395,8 @@ function animateBorders(target, animated) {
 
 // Resolve the sovereign's palette without changing the colony's name,
 // geometry or click target. Each snapshot in a colour blend has its own ties.
-const powerColors = new Map(
-  Object.entries({
-    'United Kingdom': '#d87582',
-    'England and Ireland': '#d87582',
-    France: '#638dcc',
-    'German Empire': '#827497',
-    Germany: '#827497',
-    Belgium: '#e6bb54',
-    Portugal: '#539d80',
-    Spain: '#db9147',
-    Netherlands: '#dd7946',
-    Italy: '#8dbb66',
-    'United States': '#51999f',
-    'Empire of Japan': '#c95a59',
-    Denmark: '#95527b',
-  }),
-)
 function mapColor(name, v, date) {
-  const colorAt = (year) => {
-    const owner = affiliations[year]?.[name] ?? name
-    const key =
-      owner === 'Dutch Republic'
-        ? 'Netherlands'
-        : owner === 'United States of America'
-          ? 'United States'
-          : owner
-    return appearance(key, v, powerColors.get(key) ?? zoneColor(key)).color
-  }
+  const colorAt = (year) => Territory.forRegion(name, year).colorAt(v)
   if (date != null) return colorAt(date)
   const [a, b] = adjacent(v)
   if (a === b) return colorAt(a)
