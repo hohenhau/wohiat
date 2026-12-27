@@ -51,13 +51,23 @@ class SpaceTimeCoordinate extends Temporal {
     return new SpaceTimeCoordinate({ longitude, latitude, startTime, endTime, uncertaintyKm })
   }
 }
+// River vertices and border vertices can have the same location. Only
+// share undated points, keeping dates on the containing segment or region.
+const riverVertices = new Map()
+function boundaryPoint(value) {
+  if (Array.isArray(value) && value.length === 2) {
+    const shared = riverVertices.get(value.join(','))
+    if (shared) return shared
+  }
+  return SpaceTimeCoordinate.from(value)
+}
 class BoundarySegment extends Temporal {
   constructor({ id, coordinates, type = 'custom', ...dates }) {
     super(dates)
     if (coordinates.length < 2) throw new RangeError('A segment needs at least two coordinates')
     this.id = id
     this.type = type
-    this.coordinates = coordinates.map(SpaceTimeCoordinate.from)
+    this.coordinates = coordinates.map(boundaryPoint)
   }
   pointsAt(time, parent) {
     if (!this.visible(time, parent)) return []
@@ -90,7 +100,7 @@ class Border extends Temporal {
     return ring
   }
   static fromRing(id, vertices) {
-    const coordinates = vertices.map(SpaceTimeCoordinate.from)
+    const coordinates = vertices.map(boundaryPoint)
     if (!samePosition(coordinates[0].position, coordinates.at(-1).position))
       coordinates.push(coordinates[0])
     return new Border({ id, segments: [{ segment: new BoundarySegment({ id, coordinates }) }] })

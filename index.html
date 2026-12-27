@@ -7,8 +7,10 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <canvas id="stars"></canvas><canvas id="globe"></canvas
-    ><canvas
+    <canvas id="stars"></canvas>
+    <canvas id="globe"></canvas>
+    <svg id="rivers" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"></svg>
+    <canvas
       id="overlay"
       aria-label="World globe. Drag to rotate and scroll to zoom."
       tabindex="0"
@@ -86,6 +88,7 @@
     <script src="data/boundaries.js"></script>
     <script src="data/plates.js"></script>
     <script src="temporal.js"></script>
+    <script src="data/rivers.js"></script>
     <script src="features.js"></script>
     <script src="time.js"></script>
     <script src="data/depth.js"></script>
@@ -98,6 +101,7 @@
     <script src="joins.js"></script>
     <script src="vectors.js"></script>
     <script src="globe.js"></script>
+    <script src="rivers.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

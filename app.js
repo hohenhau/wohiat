@@ -1,4 +1,6 @@
 const icons = {
+  river:
+    'M3 5C8 2 10 8 15 5S22 5 22 5M3 12C8 9 10 15 15 12S22 12 22 12M3 19C8 16 10 22 15 19S22 19 22 19',
   mountain: 'M2 19L10 4l5 9 2-4 5 10z M7 10l3 2 3-2',
   snow: 'M12 2v20M3 7l18 10M3 17L21 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l3-1-1-4M18 19l-1-4 3-1M4 14l3 1-1 4M18 5l-1 4 3 1',
   temple: 'M2 9l10-6 10 6zM5 11v7m5-7v7m4-7v7m5-7v7M2 21h20',
@@ -41,7 +43,18 @@ const configs = {
     steps: [1, 5, 10, 25, 50, 100, 200, 500, 1000, 2000],
     level: 5,
     home: [26, 32],
-    list: ['terrain', 'borders', 'cities', 'events', 'wars', 'people', 'labels', 'grid', 'satellite'],
+    list: [
+      'terrain',
+      'borders',
+      'rivers',
+      'cities',
+      'events',
+      'wars',
+      'people',
+      'labels',
+      'grid',
+      'satellite',
+    ],
   },
   deep: {
     start: -250000000,
@@ -55,6 +68,7 @@ const configs = {
 }
 const titles = {
   satellite: ['Satellite', 'target', '#9db6d2'],
+  rivers: ['Rivers', 'river', '#6abeff'],
   terrain: ['Terrain', 'mountain', '#94cba4'],
   borders: ['Borders', 'borders', '#ed967b'],
   cities: ['Cities', 'cities', '#f6ca7b'],
@@ -515,7 +529,7 @@ $('#info').onclick = $('#source').onclick = () =>
 <p><b>Human Epoch</b> uses 53 <a href="https://github.com/aourednik/historical-basemaps" target="_blank">Historical Basemaps</a> by André Ourednik and contributors (GPL-3.0). Tints distinguish regions and cultures. Maps at least 20 years apart blend colors. Outlines and labels follow the nearer map. Shorter gaps use estimated border movement. They cannot establish the date of a conquest or treaty.</p>
 <p><b>Geological Time</b> uses years before present (BP) and millions of years ago (Ma). The last 100,000 years use an illustrative sea-level curve over modern Mapzen seabed depths. Ice outlines are schematic. <a href="data/terrain-credits.md">Terrain credits</a></p>
 <p>The older view shows present-day coastlines rotated at 10 million year intervals (Ma) using <a href="https://www.earthbyte.org/update-to-the-muller-et-al-2019-plate-reconstructions/" target="_blank">Müller et al. 2019</a> via GPlates, simplified under CC BY-SA 4.0. Ancient shorelines differed.</p>
-<p>Atlas · Natural Earth land, water and physical regions with Mapzen elevation bands. Optional satellite imagery · NASA Blue Marble, July 2004. Events, city dates and life routes are selected examples. Search with /.</p>`)
+<p>Atlas · Natural Earth land, water and physical regions with Mapzen elevation bands. The Rivers layer shows modern courses of 100 rivers ranked by mapped length in <a href="https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-rivers-lake-centerlines/" target="_blank">Natural Earth</a>. Optional satellite imagery · NASA Blue Marble, July 2004. Events, city dates and life routes are selected examples. Search with /.</p>`)
 $('#date').onclick = () => {
   const human = mode === 'human'
   modal(

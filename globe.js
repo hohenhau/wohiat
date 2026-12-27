@@ -12,6 +12,7 @@ let mode = 'human',
   dpr
 let layers = {
   terrain: true,
+  rivers: true,
   satellite: false,
   borders: true,
   cities: true,
@@ -377,6 +378,7 @@ function draw() {
   uniforms.humanGrid.value = mode === 'human' && layers.grid
   uniforms.drop.value = mode === 'deep' && !ancient() && layers.shelf ? seaDrop(-year) : 0
   renderer.render(scene, camera)
+  drawRivers()
   ctx.clearRect(0, 0, innerWidth, innerHeight)
   hits = []
   const occupied = []

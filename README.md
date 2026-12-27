@@ -6,11 +6,19 @@ Open **index.html** in a browser with WebGL 2. Everything loads locally, includi
 
 ## Physical map
 
-The default map is a layered SVG. Turn off **Terrain** to see plain land and sea with lakes. **Satellite** switches to the photographic alternative. These controls are independent of political boundaries. Geological reconstructions older than 100,000 BP use the separate plate model.
+The default map is a layered SVG. Turn off **Terrain** to see plain land and sea with lakes. **Satellite** switches to the photographic alternative. With **Terrain** off, territory fills are transparent, including in satellite view. **Borders** still controls outlines, with dashed lines for approximate extents. Geological reconstructions older than 100,000 BP use the separate plate model.
 
 The SVG is embedded as text in `data/atlas.js` for offline use. On camera changes, vectors.js projects SVG rings with D3 Geo and draws them at viewport resolution using Canvas Path2D. WebGL samples these layers in screen coordinates. Zooming preserves sharp edges up to the detail of the source. Terrain includes elevation bands, deserts, tundra and glacier outlines. These are modern physical references, not reconstructed past environments. Small landforms and shallow boundaries are generalized.
 
 To regenerate, run `scripts/atlas.py` with Python, shapely, Pillow, numpy and contourpy from the folder containing the zoom 4 Mapzen tiles described below. Save the [Natural Earth 10m land](https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_land.geojson) file as land.json, and the [Natural Earth GeoJSON](https://github.com/nvkelso/natural-earth-vector/tree/master/geojson) ne_50m_lakes, ne_50m_glaciated_areas and ne_50m_geography_regions_polys files as lakes.json, glaciated_areas.json and geography_regions_polys.json. Natural Earth data is public domain. The terrain contours use [Mapzen elevation tiles](https://registry.opendata.aws/terrain-tiles/) with [these credits](data/terrain-credits.md).
+
+## Rivers
+
+**Rivers** toggles a blue SVG layer above territories and below markers and labels in the Human Epoch. Courses are modern references throughout that epoch. Camera changes reproject the lines and fit cubic splines through the visible points. Where source coordinates match, rivers and borders reuse the same undated coordinate. A border can use a river segment in either direction. A nearby river alone does not establish a historical boundary.
+
+The 100 rivers are ranked by summed mapped length in [Natural Earth 1:10m rivers and lake centerlines](https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-rivers-lake-centerlines/) (public domain). The build groups alternate names and connected sections by river number, includes mapped branches and lake crossings, and measures spherical distances before simplifying. Generalization, missing reaches and branching affect rank. This is a selection from the dataset, not an official ranking by discharge or source-to-mouth distance.
+
+To rebuild with Python and Shapely, download the [source GeoJSON](https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_rivers_lake_centerlines.geojson) and run `python3 scripts/rivers.py /path/to/ne_10m_rivers_lake_centerlines.geojson`.
 
 ## Explore
 

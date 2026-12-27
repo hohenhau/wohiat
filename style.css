@@ -24,6 +24,12 @@ canvas {
   display: block;
   touch-action: none;
 }
+#rivers {
+  pointer-events: none;
+  overflow: hidden;
+  stroke: #197ebc;
+}
+#rivers,
 body > canvas {
   position: fixed;
   inset: 0;

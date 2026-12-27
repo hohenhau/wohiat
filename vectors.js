@@ -234,8 +234,10 @@ function drawTerritories() {
   // Composite completed fills, not individual translucent polygons. This
   // keeps unchanged areas at constant opacity and avoids doubled strokes.
   for (const { date, weight } of frames) {
+    if (!layers.terrain && date !== selected) continue
     const entries = regionPaths(date === null ? interpolateRegions(shown) : snapshotAt(date))
     if (date === selected) regions = entries
+    if (!layers.terrain) continue
     stage.setTransform(dpr, 0, 0, dpr, 0, 0)
     stage.clearRect(0, 0, innerWidth + 1, innerHeight + 1)
     for (const precision of [1, 2, 3]) {
@@ -262,8 +264,9 @@ function drawTerritories() {
   c.lineJoin = 'round'
   c.lineWidth = 1.15
   for (const a of regions) {
-    if (a.culture || a.precision < 3) continue
-    c.globalAlpha = outline * a.alpha * 0.78
+    if (a.culture || (layers.terrain && a.precision < 3)) continue
+    c.setLineDash(a.precision < 3 ? [3, 4] : [])
+    c.globalAlpha = outline * a.alpha * (a.precision < 3 ? 0.52 : 0.78)
     c.strokeStyle = layers.satellite ? a.color : mixColor(a.color, '#302938', 0.55)
     c.stroke(a.path)
   }
