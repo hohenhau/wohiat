@@ -77,6 +77,7 @@ Run the included data checks with Node 20 or newer using `node --test tests/*.cj
 - [Müller et al. (2019), A Global Plate Model Including Lithospheric Deformation Along Major Rifts and Orogens Since the Triassic](https://doi.org/10.1029/2018TC005462), via [GPlates Web Service](https://gws.gplates.org/) and [EarthByte](https://www.earthbyte.org/update-to-the-muller-et-al-2019-plate-reconstructions/). Simplified and rounded coastline derivatives in data/plates.js retain [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - [NASA Blue Marble Next Generation with topography and bathymetry](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/), July 2004, NASA Earth Observatory, Reto Stöckli and team. Used only for the optional Satellite view. The 5400 × 2700 JPEG is embedded in data/earth.js. Lighting and color are adjusted during display.
 - [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), [source acknowledgements and licenses](data/terrain-credits.md). In the sea-level model, submerged depths are rounded up to meters and capped at 160 m. The global grid uses zoom 4 and the North Sea inset uses zoom 8. To rebuild data/depth.js, run `python3 scripts/depths.py` from a folder with Terrarium PNGs under tiles/z/x/y.png, with NumPy and Pillow installed. For zoom 4 include all tiles, and for zoom 8 include x 119–136 and y 74–89.
+- [Clipper JS 6.4.2](https://www.npmjs.com/package/clipper-lib), [Boost Software License](vendor/clipper.LICENSE).
 - [Three.js r160](https://github.com/mrdoob/three.js/tree/r160), [MIT](vendor/three.LICENSE).
 
 ### Rebuild the geographic assets
@@ -98,6 +99,10 @@ Elsewhere, matching footprints under different names get a color transition when
 The atlas treats a change in the system of government as a reason to change color. Routine elections and transfers between governing parties keep the same color. These editorial choices are explicit in the political timeline. For instance, Rome, Roman Republic and Roman Empire refer to one polity. The atlas uses [Augustus’s accession in 27 BCE](https://www.metmuseum.org/essays/the-year-one) as the conventional imperial transition. [Julius Caesar’s dictatorship and assassination](https://www.metmuseum.org/essays/the-roman-republic) preceded it. Search for Augustus and step back one year to compare the colors.
 
 ### Coastlines in the Human Epoch
+
+At close zoom, `joins.js` repairs narrow seams in each projected map before blending. It fills strips of uncovered land touching an existing political area and trims small overlaps between adjacent polygons. Stronger fills get priority, with source order breaking ties. This is a visual approximation. Narrow neutral zones may be obscured and wider gaps can remain. Source records are unchanged.
+
+The tolerance is 0.22° at the centre of the view. For performance the repair runs when this spans at least eight CSS pixels and the padded view has at most 3,500 shoreline vertices. Wider or particularly complex views retain ordinary vector clipping.
 
 Political fills, outlines and picking share the projected SVG shoreline and lake paths. During interpolation, two different outlines must share sampled land before they can morph. Disconnected holdings fade in place. Tiny overlaps may be missed. The mask is independent of the Terrain and Grid switches and does not affect Geological Time.
 

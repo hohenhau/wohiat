@@ -69,6 +69,7 @@ function projectedPath(geometry) {
   trace.context(path)(geometry)
   return path
 }
+let dryLand, joinLimit, framePaths
 let viewKey = '',
   shorePath,
   lakePath
@@ -88,16 +89,25 @@ function projectAtlas() {
       surface.height = canvas.height
     }
   }
+  joinLimit = ((r * Math.PI) / 180) * 0.22
+  const pad = Math.max(12, joinLimit * 2)
   projection
     .translate([cx, cy])
     .scale(r)
     .rotate([-lon, -lat])
     .clipExtent([
-      [-12, -12],
-      [innerWidth + 12, innerHeight + 12],
+      [-pad, -pad],
+      [innerWidth + pad, innerHeight + pad],
     ])
-  shorePath = projectedPath(physicalData.shore)
-  lakePath = projectedPath(physicalData.lakes)
+  framePaths = new WeakMap()
+  dryLand = null
+  const shore = projectRings(physicalData.shore)
+  const lakes = projectRings(physicalData.lakes)
+  shorePath = ringPath(shore)
+  lakePath = ringPath(lakes)
+  // Avoid expensive offsets for wide views and dense archipelagos.
+  if (joinLimit >= 8 && shore.reduce((sum, ring) => sum + ring.length, 0) <= 3500)
+    dryLand = combine(shore, lakes, 'Difference', true)
   const c = physicalInk
   c.setTransform(dpr, 0, 0, dpr, 0, 0)
   c.fillStyle = physicalData.sea
@@ -129,6 +139,7 @@ function onMapLand(x, y) {
   )
 }
 function regionPaths(records) {
+  const cached = framePaths.get(records)
   const entries = []
   for (const [
     name,
@@ -144,15 +155,33 @@ function regionPaths(records) {
     const style = appearance(name, shown, base)
     const color = successor ? mixColor(base, zoneColor(successor), fraction) : style.color
     const displayName = successor && fraction >= 0.5 ? successor : style.label
-    const coordinates = parts.flat().map(sphericalRing).filter(Boolean)
-    const path = projectedPath({ type: 'MultiPolygon', coordinates })
+    const rings = cached
+      ? null
+      : projectRings({
+          type: 'MultiPolygon',
+          coordinates: parts.flat().map(sphericalRing).filter(Boolean),
+        })
     const culture =
       /hunter|gather|tribe|forest|paleo|mesolithic|neolithic|australian|pastoral|taiga|shellfish|finn[o]|pampas|plain bison|cereal farmers/i.test(
         name,
       )
     const major = polityKey(name) === 'Rome' || /Roman Empire|Parthian Empire|^Han$/.test(name)
-    entries.push({ name, displayName, point, path, color, culture, major, precision, alpha, primary })
+    entries.push({ name, displayName, point, rings, color, culture, major, precision, alpha, primary })
   }
+  if (cached) {
+    entries.forEach((entry, i) => (entry.path = cached[i]))
+    return entries
+  }
+  if (dryLand) joinGaps(entries, dryLand, joinLimit)
+  for (const entry of entries) {
+    entry.path = ringPath(entry.rings)
+    delete entry.rings
+    delete entry.shape
+  }
+  framePaths.set(
+    records,
+    entries.map((entry) => entry.path),
+  )
   return entries
 }
 function drawTerritories() {
