@@ -102,7 +102,9 @@ The atlas treats a change in the system of government as a reason to change colo
 
 At close zoom, `joins.js` repairs narrow seams in each projected map before blending. It fills strips of uncovered land touching an existing political area and trims small overlaps between adjacent polygons. Stronger fills get priority, with source order breaking ties. This is a visual approximation. Narrow neutral zones may be obscured and wider gaps can remain. Source records are unchanged.
 
-The tolerance is 0.22° at the centre of the view. For performance the repair runs when this spans at least eight CSS pixels and the padded view has at most 3,500 shoreline vertices. Wider or particularly complex views retain ordinary vector clipping.
+The tolerance is 0.22° at the centre of the view. For performance the repair runs when this spans at least five CSS pixels and the padded working shoreline has at most 5,000 vertices after optional subpixel simplification. Wider or particularly complex views retain ordinary vector clipping.
+
+Where two political areas share matching edges, short bends use matching quadratic Bézier curves. Junctions, long edges and sharp corners stay fixed. Picking follows these paths. Source precision 1 and 2 fills fade at the edges, with a broader gradient for level 1. Level 3 retains a crisp outline. Gradient width is a display convention, not a measured error range. Selection uses the underlying boundary within the gradient.
 
 Political fills, outlines and picking share the projected SVG shoreline and lake paths. During interpolation, two different outlines must share sampled land before they can morph. Disconnected holdings fade in place. Tiny overlaps may be missed. The mask is independent of the Terrain and Grid switches and does not affect Geological Time.
 

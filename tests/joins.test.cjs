@@ -1,9 +1,24 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const ClipperLib = require('../vendor/clipper.js')
-const { joinGaps, units } = require('node:vm').runInNewContext(
-  require('node:fs').readFileSync(__dirname + '/../joins.js', 'utf8') + ';({joinGaps,units})',
-  { ClipperLib },
+const { joinGaps, units, sharedBends, ringPath } = require('node:vm').runInNewContext(
+  require('node:fs').readFileSync(__dirname + '/../joins.js', 'utf8') +
+    ';({joinGaps,units,sharedBends,ringPath})',
+  {
+    ClipperLib,
+    Path2D: class extends Array {
+      moveTo(...p) {
+        this.push(p)
+      }
+      lineTo(...p) {
+        this.push(p)
+      }
+      quadraticCurveTo(...p) {
+        this.push(p)
+      }
+      closePath() {}
+    },
+  },
 )
 function rect(left, right, top = 0, bottom = 100) {
   return [
@@ -42,4 +57,22 @@ test('trim narrow overlaps but retain large claims, nested holdings and fades', 
     joinGaps([a, b], [rect(0, 100)], 10)
     assert.equal(has(a, 49) + has(b, 49), count)
   }
+})
+test('neighbours share the same quadratic arc in reverse and junctions stay fixed', () => {
+  const pt = (x, y) => ({ X: x * units, Y: y * units })
+  const a = pt(0, 0),
+    b = pt(12, 5),
+    c = pt(20, 0)
+  const west = { rings: [[a, b, c, pt(20, 40), pt(0, 40)]] }
+  const east = { rings: [[c, b, a, pt(0, -40), pt(20, -40)]] }
+  const bends = sharedBends([west, east], 30)
+  assert.equal(bends.size, 1)
+  const left = ringPath(west.rings, bends),
+    right = ringPath(east.rings, bends)
+  assert.deepEqual(left[2].slice(0, 2), [12, 5])
+  assert.deepEqual(left[2].slice(2), right[1])
+  assert.deepEqual(right[2].slice(2), left[1])
+  assert.equal(sharedBends([west], 30).size, 0)
+  assert.equal(sharedBends([west, east], 5).size, 0)
+  assert.equal(sharedBends([{ rings: [[pt(12, -5), b, pt(22, 5)]] }, west, east], 30).size, 0)
 })

@@ -6,6 +6,8 @@ const physicalTexture = screenTexture(physical)
 const political = document.createElement('canvas')
 const politicalInk = political.getContext('2d')
 const politicalTexture = screenTexture(political)
+const approximate = document.createElement('canvas')
+const haze = approximate.getContext('2d')
 const staging = document.createElement('canvas')
 const stage = staging.getContext('2d')
 function screenTexture(canvas) {
@@ -83,7 +85,7 @@ function projectAtlas() {
     politicalTexture.dispose()
     politicalTexture.needsUpdate = true
   }
-  for (const surface of [physical, political, staging]) {
+  for (const surface of [physical, political, staging, approximate]) {
     if (surface.width !== canvas.width || surface.height !== canvas.height) {
       surface.width = canvas.width
       surface.height = canvas.height
@@ -106,8 +108,12 @@ function projectAtlas() {
   shorePath = ringPath(shore)
   lakePath = ringPath(lakes)
   // Avoid expensive offsets for wide views and dense archipelagos.
-  if (joinLimit >= 8 && shore.reduce((sum, ring) => sum + ring.length, 0) <= 3500)
-    dryLand = combine(shore, lakes, 'Difference', true)
+  if (joinLimit >= 5) {
+    const count = (rings) => rings.reduce((sum, ring) => sum + ring.length, 0)
+    // Only the working copy for gap detection can drop subpixel detail.
+    const working = count(shore) > 5000 ? ClipperLib.Clipper.CleanPolygons(shore, units * 0.65) : shore
+    if (count(working) <= 5000) dryLand = combine(working, lakes, 'Difference', true)
+  }
   const c = physicalInk
   c.setTransform(dpr, 0, 0, dpr, 0, 0)
   c.fillStyle = physicalData.sea
@@ -173,8 +179,9 @@ function regionPaths(records) {
     return entries
   }
   if (dryLand) joinGaps(entries, dryLand, joinLimit)
+  const bends = joinLimit >= 2 ? sharedBends(entries, (r * Math.PI) / 180) : null
   for (const entry of entries) {
-    entry.path = ringPath(entry.rings)
+    entry.path = ringPath(entry.rings, entry.culture ? null : bends)
     delete entry.rings
     delete entry.shape
   }
@@ -183,6 +190,41 @@ function regionPaths(records) {
     entries.map((entry) => entry.path),
   )
   return entries
+}
+// Blur the combined premultiplied colours so neighbouring areas blend
+// without a transparent seam. The final shoreline clip remains sharp.
+let blurBuffer
+function featherFill(precision) {
+  const sigma = dpr * Math.min(10, Math.max(1.6, r * 0.0025)) * (precision === 1 ? 1 : 0.5)
+  stage.save()
+  stage.resetTransform()
+  stage.globalAlpha = 1
+  if ('filter' in stage) {
+    stage.filter = 'blur(' + sigma + 'px)'
+    stage.drawImage(approximate, 0, 0)
+  } else {
+    // Separable box filter for browsers without Canvas filter support.
+    blurBuffer ??= document.createElement('canvas')
+    if (blurBuffer.width !== staging.width || blurBuffer.height !== staging.height) {
+      blurBuffer.width = staging.width
+      blurBuffer.height = staging.height
+    }
+    const passes = [
+      [blurBuffer.getContext('2d'), approximate, 1, 0],
+      [haze, blurBuffer, 0, 1],
+    ]
+    for (const [ctx, source, x, y] of passes) {
+      ctx.save()
+      ctx.resetTransform()
+      ctx.clearRect(0, 0, source.width, source.height)
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.globalAlpha = 1 / 13
+      for (let i = -6; i <= 6; i++) ctx.drawImage(source, i * x * sigma * 0.25, i * y * sigma * 0.25)
+      ctx.restore()
+    }
+    stage.drawImage(approximate, 0, 0)
+  }
+  stage.restore()
 }
 function drawTerritories() {
   const c = politicalInk
@@ -196,10 +238,20 @@ function drawTerritories() {
     if (date === selected) regions = entries
     stage.setTransform(dpr, 0, 0, dpr, 0, 0)
     stage.clearRect(0, 0, innerWidth + 1, innerHeight + 1)
-    for (const a of entries) {
-      stage.globalAlpha = a.alpha * (a.culture ? 0.12 : a.major ? 0.78 : 0.58)
-      stage.fillStyle = a.color
-      stage.fill(a.path, 'evenodd')
+    for (const precision of [1, 2, 3]) {
+      const group = entries.filter((a) => a.precision === precision)
+      if (!group.length) continue
+      const ink = precision === 3 ? stage : haze
+      if (ink === haze) {
+        haze.setTransform(dpr, 0, 0, dpr, 0, 0)
+        haze.clearRect(0, 0, innerWidth + 1, innerHeight + 1)
+      }
+      for (const a of group) {
+        ink.globalAlpha = a.alpha * (a.culture ? 0.12 : a.major ? 0.78 : 0.58)
+        ink.fillStyle = a.color
+        ink.fill(a.path, 'evenodd')
+      }
+      if (ink === haze) featherFill(precision)
     }
     c.globalCompositeOperation = 'lighter'
     c.globalAlpha = weight
@@ -210,8 +262,8 @@ function drawTerritories() {
   c.lineJoin = 'round'
   c.lineWidth = 1.15
   for (const a of regions) {
-    if (a.culture) continue
-    c.globalAlpha = outline * a.alpha * (a.precision < 3 ? 0.56 : 0.78)
+    if (a.culture || a.precision < 3) continue
+    c.globalAlpha = outline * a.alpha * 0.78
     c.strokeStyle = layers.satellite ? a.color : mixColor(a.color, '#302938', 0.55)
     c.stroke(a.path)
   }

@@ -469,7 +469,9 @@ function showArea(a) {
       ? 'Julius Caesar was assassinated in 44 BCE. The atlas marks the start of imperial rule in 27 BCE, when the Senate gave Octavian the title Augustus. '
       : '') +
       'Historical Basemaps · ' +
-      (a.precision < 3 ? 'Approximate extent with softened edges.' : 'Generalized outline.') +
+      (a.precision < 3
+        ? 'Approximate extent. The colour fades where the boundary is uncertain.'
+        : 'Generalized outline.') +
       ' The selected year is ' +
       format(year) +
       '.',
