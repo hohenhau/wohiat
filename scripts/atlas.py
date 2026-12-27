@@ -7,7 +7,7 @@ import contourpy
 from shapely.geometry import shape, LineString
 
 def path(points):
-    return 'M'+' '.join(f'{round((x+180)*40)},{round((90-y)*40)}' for x,y in points)+'Z'
+    return 'M'+' '.join(f'{round((x+180)*200)},{round((90-y)*200)}' for x,y in points)+'Z'
 
 def outlines(filename, kind=None, tolerance=.065):
     pieces=[]
@@ -15,7 +15,7 @@ def outlines(filename, kind=None, tolerance=.065):
         if kind and f['properties']['FEATURECLA']!=kind:continue
         g=shape(f['geometry'])
         for p in getattr(g,'geoms',[g]):
-            if p.area<.008:continue
+            if p.area<.001:continue
             p=p.simplify(tolerance)
             pieces.append(path(p.exterior.coords))
             pieces.extend(path(h.coords) for h in p.interiors if h.length>1)
@@ -45,12 +45,12 @@ def relief():
                 if line.length>1.3:pieces.append(path(line.simplify(.085).coords))
         yield f'<path id="elevation-{height}" fill="{color}" d="{"".join(pieces)}"/>'
 
-land=outlines('land',tolerance=.038)
-lakes=outlines('lakes')
-svg=f'''<svg xmlns="http://www.w3.org/2000/svg" width="4096" height="2048" viewBox="0 0 14400 7200" fill-rule="evenodd">
+land=outlines('land',tolerance=.008)
+lakes=outlines('lakes',tolerance=.015)
+svg=f'''<svg xmlns="http://www.w3.org/2000/svg" width="4096" height="2048" viewBox="0 0 72000 36000" fill-rule="evenodd">
 <title>WoHiAt · Physical atlas</title>
 <defs><path id="shore" d="{land}"/><clipPath id="land-clip"><use href="#shore" clip-rule="evenodd"/></clipPath></defs>
-<g id="base"><rect id="sea" width="14400" height="7200" fill="#204866"/><use href="#shore" fill="none" stroke="#396783" stroke-width="16" stroke-linejoin="round"/><use id="land" href="#shore" fill="#ded3b4"/></g>
+<g id="base"><rect id="sea" width="72000" height="36000" fill="#204866"/><use href="#shore" fill="none" stroke="#396783" stroke-width="36" stroke-linejoin="round"/><use id="land" href="#shore" fill="#ded3b4"/></g>
 <g id="terrain" clip-path="url(#land-clip)">
 <use id="lowlands" href="#shore" fill="#c6cfaa"/>
 {"".join(relief())}

@@ -488,11 +488,9 @@ canvas.onpointerup = (e) => {
     hits.find((h) => Math.abs(h.y - y - 14) < 8 && Math.abs(h.x - x) < h.f.name.length * 3.4)
   if (hit) return showFeature(hit.f)
   let p = invert(x, y)
-  if (p && isLand(...p)) {
+  if (p && onMapLand(x, y)) {
     let a = regions.find(
-      (a) =>
-        a.alpha > 0.1 &&
-        ink.isPointInPath(a.path, ((p[0] + 180) * W) / 360, ((90 - p[1]) * W) / 360, 'evenodd'),
+      (a) => a.alpha > 0.1 && politicalInk.isPointInPath(a.path, x * dpr, y * dpr, 'evenodd'),
     )
     if (a) showArea(a)
   }
@@ -512,7 +510,7 @@ $('#info').onclick = $('#source').onclick = () =>
   modal(`
 <h2>World Historic Atlas</h2>
 <p>Drag the globe to rotate. Scroll or pinch to zoom. Drag or scroll the ruler to travel through time. Click the date to jump. In the Human Epoch, click or hold one, two or three chevrons to move 1, 10 or 100 years in either direction.</p>
-<p><b>Human Epoch</b> interpolates shapes between 53 <a href="https://github.com/aourednik/historical-basemaps" target="_blank">Historical Basemaps</a> by André Ourednik and contributors (GPL-3.0). Tints distinguish regions and cultures. Soft edges suggest uncertainty. Intermediate outlines illustrate change. They cannot establish the date of a conquest or treaty.</p>
+<p><b>Human Epoch</b> uses 53 <a href="https://github.com/aourednik/historical-basemaps" target="_blank">Historical Basemaps</a> by André Ourednik and contributors (GPL-3.0). Tints distinguish regions and cultures. Maps at least 20 years apart blend colors. Outlines and labels follow the nearer map. Shorter gaps use estimated border movement. They cannot establish the date of a conquest or treaty.</p>
 <p><b>Geological Time</b> uses years before present (BP) and millions of years ago (Ma). The last 100,000 years use an illustrative sea-level curve over modern Mapzen seabed depths. Ice outlines are schematic. <a href="data/terrain-credits.md">Terrain credits</a></p>
 <p>The older view shows present-day coastlines rotated at 10 million year intervals (Ma) using <a href="https://www.earthbyte.org/update-to-the-muller-et-al-2019-plate-reconstructions/" target="_blank">Müller et al. 2019</a> via GPlates, simplified under CC BY-SA 4.0. Ancient shorelines differed.</p>
 <p>Atlas · Natural Earth land, water and physical regions with Mapzen elevation bands. Optional satellite imagery · NASA Blue Marble, July 2004. Events, city dates and life routes are selected examples. Search with /.</p>`)

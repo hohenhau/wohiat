@@ -47,17 +47,6 @@ const earth = new THREE.TextureLoader().load(earthImage, () => draw())
 function ancient() {
   return mode === 'deep' && year < -100000
 }
-// Render the SVG with or without the terrain group for the two globe materials.
-function svgTexture(source) {
-  const texture = new THREE.TextureLoader().load(
-    'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(source),
-    () => draw(),
-  )
-  texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
-  return texture
-}
-const baseMap = svgTexture(atlasSVG.replace('<g id="terrain"', '<g display="none" id="terrain"'))
-const terrainMap = svgTexture(atlasSVG)
 const depthTexture = (src) => new THREE.TextureLoader().load(src, () => draw())
 const previousMap = map.cloneNode()
 const previousTexture = new THREE.CanvasTexture(previousMap)
@@ -80,11 +69,8 @@ function blendGeology() {
   }
   transitionFrame = requestAnimationFrame(blend)
 }
-const coastTexture = new THREE.DataTexture(landPixels, coastWidth, coastHeight, THREE.RedFormat)
-coastTexture.magFilter = coastTexture.minFilter = THREE.LinearFilter
-coastTexture.needsUpdate = true
 const uniforms = {
-  coastline: { value: coastTexture },
+  territories: { value: politicalTexture },
   political: { value: false },
   humanGrid: { value: false },
   previousAtlas: { value: previousTexture },
@@ -98,7 +84,7 @@ const uniforms = {
   center: { value: new THREE.Vector2() },
   angle: { value: new THREE.Vector2() },
   radius: { value: 1 },
-  cartography: { value: terrainMap },
+  cartography: { value: physicalTexture },
   satellite: { value: false },
   deep: { value: false },
 }
@@ -110,7 +96,7 @@ scene.add(
       transparent: true,
       vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader: `
- uniform sampler2D coastline; uniform bool political,humanGrid;
+ uniform sampler2D territories; uniform bool political,humanGrid;
  uniform sampler2D atlas,earth,depthMap,north,previousAtlas; uniform float drop,previousDrop,progress;
  uniform vec2 center,angle;
  uniform float radius;
@@ -121,7 +107,8 @@ scene.add(
    float water=smoothstep(.01,.13,t.b-t.r);
    vec3 ocean=vec3(.025,.105,.195)+t*vec3(.39,.55,.47);
    vec3 land=mix(t,vec3(dot(t,vec3(.32,.54,.14))),.25)*1.12+.035;
-   vec3 chart=texture2D(cartography,uv,-.4).rgb;
+   vec2 screen=gl_FragCoord.xy/vec2(textureSize(cartography,0));
+   vec3 chart=texture2D(cartography,screen).rgb;
    vec3 base=satellite?mix(land,ocean,water):chart;
    if(drop>0.){
  float depth=texture2D(depthMap,uv).r*255.;
@@ -133,8 +120,7 @@ scene.add(
  base=mix(base,shelf,exposed);
  }
  if(deep)base=vec3(.04,.16,.26);
-   // Clip after sampling so blur and texture filtering cannot smear a border across water.
-   if(political)layer.a*=(chart.b-chart.r>.13?0.:1.)*smoothstep(.5,.8,texture2D(coastline,vec2(uv.x,1.-uv.y)).r);
+   if(political)layer=texture2D(territories,screen);
    vec3 result=mix(base,layer.rgb,layer.a);
    if(humanGrid){
     vec2 grid=uv*vec2(24.,12.);
@@ -236,38 +222,22 @@ function updateMap() {
   let key = [
     mode,
     mode === 'human' ? shown : ancient() ? snapshot : Math.round(year / 100),
+    mode === 'human' ? viewKey : '',
     JSON.stringify(layers),
   ].join()
   if (key === lastKey) return
+  const enteringHuman = !lastKey || !lastKey.startsWith('human,')
   lastKey = key
   regions = []
-  ink.clearRect(0, 0, W, H)
-  if (mode === 'human' && layers.borders) {
-    for (const [
-      name,
-      precision,
-      point,
-      parts,
-      alpha = 1,
-      primary = true,
-      successor,
-      fraction,
-    ] of interpolateRegions(shown)) {
-      const base = zoneColor(name)
-      const style = appearance(name, shown, base)
-      const color = successor ? mixColor(base, zoneColor(successor), fraction) : style.color
-      const displayName = successor && fraction >= 0.5 ? successor : style.label
-      const path = new Path2D()
-      for (const rings of parts) path.addPath(polygon(rings))
-      const culture =
-        /hunter|gather|tribe|forest|paleo|mesolithic|neolithic|australian|pastoral|taiga|shellfish|finn[o]|pampas|plain bison/i.test(
-          name,
-        )
-      const major = polityKey(name) === 'Rome' || /Roman Empire|Parthian Empire|^Han$/.test(name)
-      paint(path, color, culture ? 0.12 : major ? 0.78 : 0.58, precision < 3 && !culture, alpha)
-      regions.push({ name, displayName, point, path, color, culture, major, precision, alpha, primary })
+  if (mode === 'human') {
+    if (layers.borders) drawTerritories()
+    if (enteringHuman) {
+      ink.clearRect(0, 0, W, H)
+      texture.needsUpdate = true
     }
+    return
   }
+  ink.clearRect(0, 0, W, H)
   if (ancient() && layers.land) {
     const path = new Path2D()
     for (const rings of plates[snapshot]) path.addPath(polygon(rings))
@@ -393,13 +363,14 @@ function drawLife(f, color) {
 }
 function draw() {
   if (!r) return
-  updateMap()
   r = Math.min((innerHeight - (innerWidth < 761 ? 260 : 291)) * 0.49, innerWidth * 0.45) * zoom
   r = Math.max(95 * zoom, r)
+  projectAtlas()
+  updateMap()
   uniforms.center.value.set(cx * dpr, (innerHeight - cy) * dpr)
   uniforms.angle.value.set(lon * rad, lat * rad)
   uniforms.radius.value = r * dpr
-  uniforms.cartography.value = layers.terrain ? terrainMap : baseMap
+
   uniforms.satellite.value = layers.satellite
   uniforms.deep.value = ancient()
   uniforms.political.value = mode === 'human' && layers.borders

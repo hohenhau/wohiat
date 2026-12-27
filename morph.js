@@ -233,9 +233,26 @@ function adjacent(v) {
   if (j < 0) return [years.at(-1), years.at(-1)]
   return [j === 0 || years[j] === v ? years[j] : years[j - 1], years[j]]
 }
+// Long gaps have no evidence for year-by-year frontier movement.
+function transitionPlan(v) {
+  const [a, b] = adjacent(v)
+  if (a === b || b - a < 20) return { frames: [{ date: null, weight: 1 }], selected: null, outline: 1 }
+  const t = territorialFraction('Rome', a, b, v)
+  const weight = t * t * (3 - 2 * t)
+  return {
+    frames: [
+      { date: a, weight: 1 - weight },
+      { date: b, weight },
+    ],
+    selected: weight <= 0.5 ? a : b,
+    outline: 0.25 + 0.75 * Math.abs(2 * weight - 1),
+  }
+}
 function boundaryCaption() {
   const [a, b] = adjacent(year)
-  return a === b ? 'Boundary map · ' + format(a) : 'Interpolated · ' + format(a) + ' – ' + format(b)
+  if (a === b) return 'Boundary map · ' + format(a)
+  const { selected } = transitionPlan(year)
+  return (selected === null ? 'Interpolated' : 'Color blend') + ' · ' + format(a) + ' – ' + format(b)
 }
 // A political change has its own date, independent of geometry snapshots.
 // A source label can change without a constitutional change.

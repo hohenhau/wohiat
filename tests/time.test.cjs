@@ -205,3 +205,19 @@ test('Muscovy keeps its common interior throughout 1600–1650', () => {
     for (const [x, y] of core) assert.ok(contains(x, y), year + ' lost ' + x + ',' + y)
   }
 })
+test('sparse maps share fill weight and select just one outline and picking date', () => {
+  const plan = vm.runInNewContext('const years=[1300,1400,1420,1430];' + modelSource + ';transitionPlan')
+  for (let year = 1301; year < 1400; year++) {
+    const { frames, selected, outline } = plan(year)
+    assert.equal(frames.length, 2)
+    assert.equal(frames[0].weight + frames[1].weight, 1)
+    assert.equal(selected, year <= 1350 ? 1300 : 1400)
+    assert.ok(outline >= 0.25 && outline <= 1)
+  }
+  assert.equal(plan(1350).frames[0].weight, 0.5)
+  assert.equal(plan(1410).frames.length, 2)
+  for (let year of [1400, 1425, 1430]) {
+    assert.equal(plan(year).frames.length, 1)
+    assert.equal(plan(year).selected, null)
+  }
+})
