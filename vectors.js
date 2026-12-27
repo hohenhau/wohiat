@@ -247,7 +247,7 @@ function drawTerritories() {
         haze.clearRect(0, 0, innerWidth + 1, innerHeight + 1)
       }
       for (const a of group) {
-        ink.globalAlpha = a.alpha * (a.culture ? 0.12 : a.major ? 0.78 : 0.58)
+        ink.globalAlpha = a.alpha * (a.culture ? 0.12 : a.major ? 0.83 : 0.65)
         ink.fillStyle = a.color
         ink.fill(a.path, 'evenodd')
       }
