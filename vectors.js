@@ -144,7 +144,7 @@ function onMapLand(x, y) {
     !physicalInk.isPointInPath(lakePath, x * dpr, y * dpr, 'evenodd')
   )
 }
-function regionPaths(records) {
+function regionPaths(records, date) {
   const cached = framePaths.get(records)
   const entries = []
   for (const [
@@ -157,9 +157,9 @@ function regionPaths(records) {
     successor,
     fraction,
   ] of records) {
-    const base = zoneColor(name)
-    const style = appearance(name, shown, base)
-    const color = successor ? mixColor(base, zoneColor(successor), fraction) : style.color
+    const base = mapColor(name, shown, date)
+    const style = appearance(name, shown, zoneColor(name))
+    const color = successor ? mixColor(base, mapColor(successor, shown, date), fraction) : base
     const displayName = successor && fraction >= 0.5 ? successor : style.label
     const rings = cached
       ? null
@@ -235,7 +235,7 @@ function drawTerritories() {
   // keeps unchanged areas at constant opacity and avoids doubled strokes.
   for (const { date, weight } of frames) {
     if (!layers.terrain && date !== selected) continue
-    const entries = regionPaths(date === null ? interpolateRegions(shown) : snapshotAt(date))
+    const entries = regionPaths(date === null ? interpolateRegions(shown) : snapshotAt(date), date)
     if (date === selected) regions = entries
     if (!layers.terrain) continue
     stage.setTransform(dpr, 0, 0, dpr, 0, 0)

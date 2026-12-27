@@ -20,6 +20,12 @@ The 100 rivers are ranked by summed mapped length in [Natural Earth 1:10m rivers
 
 To rebuild with Python and Shapely, download the [source GeoJSON](https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_rivers_lake_centerlines.geojson) and run `python3 scripts/rivers.py /path/to/ne_10m_rivers_lake_centerlines.geojson`.
 
+## Political colours
+
+Known colonies use the governing power’s colour while keeping their own outlines, labels and click targets. The dated links in `data/affiliations.js` come from Historical Basemaps’ SUBJECTO field and selected corrections for missing or inconsistent ties. Coverage of colonies, protectorates and dependencies varies by map. Colour changes between source dates are illustrative. To regenerate, run `python3 scripts/affiliations.py /path/to/source-folder` with the same years.json and history directory as the boundary build.
+
+The Russian mainland retains a single fill through the [1917 revolution](https://history.state.gov/countries/russia). The atlas uses Russia for the transitional year, Soviet Russia for 1918–1921, and USSR from [the union’s formation in 1922](https://www.history.com/this-day-in-history/december-30/ussr-established). This simplifies the civil war. The 1920 source contains an additional mainland polygon identical to the 1938 geometry. The renderer excludes this duplicate and treats the 1930 continental records labelled White Russia as the USSR. The separate 1920 White Russia region remains distinct.
+
 ## Explore
 
 Drag to rotate, scroll or pinch to zoom, and select a region or marker for details. The crosshair resets the view. Scroll over the timeline or drag the ruler to change dates. Its plus and minus buttons adjust the time scale. Click the date to jump to a year. Negative years are BCE. Click or hold the single, double or triple chevrons to move by 1, 10 or 100 years in either direction. The keyboard arrows step by one year.

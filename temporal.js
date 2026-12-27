@@ -120,11 +120,31 @@ class Region extends Temporal {
   }
 }
 
+// The 1920 source contains a second mainland copied from the 1938 map.
+// Even-odd fill would cancel the shared interior. Keep the contemporary
+// mainland and island records together, with one label and pick target.
+function snapshotRows(time) {
+  const rows = boundaries[time]
+  if (![1914, 1920, 1930].includes(time)) return rows
+  const source = time === 1914 ? 'Russian Empire' : time === 1920 ? 'USSR' : 'White Russia'
+  const duplicate = time === 1920 ? boundaries[1938]?.find((row) => row[0] === 'USSR')?.[3] : null
+  const members = rows.filter(
+    (row) => row[0] === source && (!duplicate || JSON.stringify(row[3]) !== JSON.stringify(duplicate)),
+  )
+  if (!members.length) return rows
+  const merged = [
+    time === 1914 ? source : 'USSR',
+    members[0][1],
+    [79.4, 56.43],
+    members.flatMap((row) => row[3]),
+  ]
+  return rows.flatMap((row) => (row === members[0] ? [merged] : row[0] === source ? [] : [row]))
+}
 // Expand only the historical frames currently needed by the renderer.
 const temporalFrames = new Map()
 function snapshotAt(time) {
   if (!temporalFrames.has(time)) {
-    const records = boundaries[time].map(([name, precision, label, parts], i) => {
+    const records = snapshotRows(time).map(([name, precision, label, parts], i) => {
       const shapes = parts.map((rings, j) => {
         const id = time + '/' + i + '/' + j
         return new Region({

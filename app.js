@@ -638,7 +638,8 @@ $('#search').onclick = () => {
     for (let t of [...years].sort(
       (a, b) => Math.abs(a - configs.human.value) - Math.abs(b - configs.human.value),
     )) {
-      for (let [n, , p] of boundaries[t]) {
+      for (let [sourceName, , p] of snapshotRows(t)) {
+        const n = sourceName === 'USSR' ? appearance(sourceName, t, '#000000').label : sourceName
         if (seen.has(n) || !(q ? n.toLowerCase().includes(q) : n === 'Roman Empire')) continue
         seen.add(n)
         row(n, format(t, 'human'), () => {
@@ -647,7 +648,7 @@ $('#search').onclick = () => {
           ;[lon, lat] = p
           zoom = 1.45
           change(t)
-          showArea(regions.find((a) => a.name === n))
+          showArea(regions.find((a) => a.name === sourceName))
         })
         if (seen.size === 30) return
       }

@@ -257,6 +257,7 @@ function boundaryCaption() {
 // A political change has its own date, independent of geometry snapshots.
 // A source label can change without a constitutional change.
 function polityKey(name) {
+  if (name === 'Russian Empire' || name === 'USSR') return 'Imperial and Soviet Russia'
   return ['Rome', 'Roman Republic', 'Roman Empire'].includes(name) ? 'Rome' : name
 }
 const politicalChanges = [
@@ -266,6 +267,11 @@ const politicalChanges = [
 ]
 function appearance(zone, v, base) {
   const key = polityKey(zone)
+  if (key === 'Imperial and Soviet Russia') {
+    const label = v < 1917 ? 'Russian Empire' : v < 1918 ? 'Russia' : v < 1922 ? 'Soviet Russia' : 'USSR'
+    const t = Math.max(0, Math.min(1, (v - 1916) / 2))
+    return { label, color: mixColor('#779c80', '#c95857', t * t * (3 - 2 * t)) }
+  }
   if (key === 'Rome') {
     zone = 'Rome'
     base = '#ad93df'
@@ -385,4 +391,45 @@ function animateBorders(target, animated) {
     if (t < 1) frame = requestAnimationFrame(update)
   }
   frame = requestAnimationFrame(update)
+}
+
+// Resolve the sovereign's palette without changing the colony's name,
+// geometry or click target. Each snapshot in a colour blend has its own ties.
+const powerColors = new Map(
+  Object.entries({
+    'United Kingdom': '#d87582',
+    'England and Ireland': '#d87582',
+    France: '#638dcc',
+    'German Empire': '#827497',
+    Germany: '#827497',
+    Belgium: '#e6bb54',
+    Portugal: '#539d80',
+    Spain: '#db9147',
+    Netherlands: '#dd7946',
+    Italy: '#8dbb66',
+    'United States': '#51999f',
+    'Empire of Japan': '#c95a59',
+    Denmark: '#95527b',
+  }),
+)
+function mapColor(name, v, date) {
+  const colorAt = (year) => {
+    const owner = affiliations[year]?.[name] ?? name
+    const key =
+      owner === 'Dutch Republic'
+        ? 'Netherlands'
+        : owner === 'United States of America'
+          ? 'United States'
+          : owner
+    return appearance(key, v, powerColors.get(key) ?? zoneColor(key)).color
+  }
+  if (date != null) return colorAt(date)
+  const [a, b] = adjacent(v)
+  if (a === b) return colorAt(a)
+  const first = boundaries[a].some((row) => row[0] === name)
+  const last = boundaries[b].some((row) => row[0] === name)
+  if (!first || !last) return colorAt(first ? a : b)
+  const left = colorAt(a),
+    right = colorAt(b)
+  return left === right ? left : mixColor(left, right, territorialFraction(name, a, b, v))
 }

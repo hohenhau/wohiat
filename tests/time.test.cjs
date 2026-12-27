@@ -221,3 +221,50 @@ test('sparse maps share fill weight and select just one outline and picking date
     assert.equal(plan(year).selected, null)
   }
 })
+test('the Russian mainland survives the transition with one primary label and stable opacity', () => {
+  const api = vm.runInNewContext(
+    fs.readFileSync(__dirname + '/../data/boundaries.js', 'utf8') +
+      'const years=[1914,1920,1930,1938];' +
+      modelSource +
+      ';({interpolateRegions,appearance,containsPoint})',
+    { isLand },
+  )
+  for (const y of [1914, 1916, 1917, 1918, 1919, 1920, 1921, 1922, 1927, 1930, 1935]) {
+    const rows = api.interpolateRegions(y).filter((r) => ['Russian Empire', 'USSR'].includes(r[0]))
+    const main = rows.filter((r) => r[5] !== false)
+    assert.equal(main.length, 1)
+    assert.equal(main[0][4] ?? 1, 1)
+    assert.equal(
+      api.appearance(main[0][0], y, '#000000').label,
+      y < 1917 ? 'Russian Empire' : y < 1918 ? 'Russia' : y < 1922 ? 'Soviet Russia' : 'USSR',
+    )
+    for (const x of [40, 60, 80, 100, 120])
+      assert.equal(main[0][3].flat().filter((r) => api.containsPoint(r, x, 57)).length % 2, 1)
+  }
+})
+test('colonies use their governing colour while retaining local names', () => {
+  const color = vm.runInNewContext(
+    ['data/boundaries', 'data/affiliations', 'morph']
+      .map((n) => fs.readFileSync(__dirname + '/../' + n + '.js', 'utf8'))
+      .join('\n') + ';mapColor',
+    { zoneColor: () => '#123456', years: [1914, 1920] },
+  )
+  for (const [year, colony, parent] of [
+    [1700, 'New France', 'France'],
+    [1700, 'Dutch East Indies', 'Dutch Republic'],
+    [1914, 'British Raj', 'United Kingdom of Great Britain and Ireland'],
+    [1914, 'Kamerun', 'German Empire'],
+    [1914, 'Libya', 'Kingdom of Italy'],
+    [1914, 'Belgian Congo', 'Belgium'],
+    [1914, 'Mozambique', 'Portugal'],
+    [1938, 'Algeria (France)', 'France'],
+  ]) {
+    assert.equal(color(colony, year, year), color(parent, year, year))
+  }
+  assert.notEqual(color('British Raj', 1914, 1914), color('France', 1914, 1914))
+  assert.equal(
+    color('British Raj', 1917, null),
+    color('United Kingdom of Great Britain and Ireland', 1917, null),
+  )
+  assert.notEqual(color('India', 1960, 1960), color('United Kingdom', 1960, 1960))
+})

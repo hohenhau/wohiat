@@ -17,7 +17,8 @@ test('historical snapshots and named regions', () => {
   assert.ok(boundaries[100].some((a) => a[0] === 'Roman Empire'))
   for (let date of Object.keys(boundaries)) {
     const map = snapshotAt(Number(date))
-    assert.equal(map.length, boundaries[date].length)
+    const consolidated = { 1914: 1, 1920: 2, 1930: 1 }
+    assert.equal(map.length, boundaries[date].length - (consolidated[date] ?? 0))
     assert.ok(map.length)
     for (let [name, , point, parts] of map) {
       assert.ok(name && parts.length && point.every(Number.isFinite))
