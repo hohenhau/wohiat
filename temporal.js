@@ -155,7 +155,11 @@ const powerColors = new Map(
     Ukraine: '#e4b54c',
     Russia: '#b57683',
     'United States': '#51999f',
-    'Empire of Japan': '#c95a59',
+    'Empire of Japan': '#2676ad',
+    'Imperial Japan': '#2676ad',
+    Japan: '#2676ad',
+    'Confederate States': '#b6663d',
+    'South Carolina': '#b6663d',
     Denmark: '#95527b',
   }),
 )
@@ -172,7 +176,16 @@ class Territory {
           ? 'United States'
           : owner
     if (!this.registry.has(id))
-      this.registry.set(id, new Territory(id, powerColors.get(id) ?? zoneColor(id)))
+      this.registry.set(
+        id,
+        new Territory(
+          id,
+          powerColors.get(id) ??
+            (typeof neighbourColors !== 'undefined' && Object.hasOwn(neighbourColors, id)
+              ? neighbourColors[id]
+              : zoneColor(id)),
+        ),
+      )
     return this.registry.get(id)
   }
   constructor(id, color) {

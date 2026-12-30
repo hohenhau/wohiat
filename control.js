@@ -3,6 +3,12 @@ function controlYear(v) {
   return Math.round(v)
 }
 function controlCaption(y) {
+  if (y >= 1861 && y <= 1866)
+    return (
+      'American Civil War · 1 Jan ' +
+      y +
+      (y === 1861 ? ' · secession' : y === 1866 ? ' · war ended' : ' · estimated control')
+    )
   if (y >= 2015 && y <= 2026) return 'Ukraine · 1 Jan ' + y + (y < 2023 ? ' · estimate' : ' · VIINA')
   if ((y >= 1915 && y <= 1918) || (y >= 1940 && y <= 1945))
     return 'Selected fronts · 1 Jan ' + y + ' · estimate'
@@ -24,6 +30,26 @@ function controlAreas(y) {
       primary: !!point,
       alpha: 1,
     })
+  }
+  if (y >= 1861 && y <= 1865) {
+    const notes = {
+      1861: 'South Carolina had seceded in December 1860. The Confederacy had yet to form and Fort Sumter remained under federal control.',
+      1862: 'Eleven states had seceded. Union forces held much of northwestern Virginia and a few coastal positions.',
+      1863: 'Union forces had taken Nashville, Memphis and New Orleans. Vicksburg remained in Confederate hands.',
+      1864: 'The fall of Vicksburg and Port Hudson gave the Union control of the Mississippi, splitting Confederate territory.',
+      1865: 'Union forces had taken Savannah and repelled the Confederate advance on Nashville. The main Confederate armies surrendered that spring.',
+    }
+    const name = y === 1861 ? 'South Carolina' : 'Confederate States'
+    zone(
+      'civil' + y,
+      name,
+      name,
+      y === 1861 ? [-80.9, 34] : [-84.4, 32.7],
+      notes[y] +
+        ' The shaded extent is schematic. Border-state campaigns and small garrisons are omitted.',
+      y !== 1861,
+      civilWar[y],
+    )
   }
   const germany = 'Germany',
     ussr = 'USSR'
@@ -118,6 +144,10 @@ function controlAreas(y) {
 }
 function controlLabels(entries, y) {
   for (const area of entries) {
+    if (y >= 1862 && y <= 1865 && /^United States( of America)?$/.test(area.name)) {
+      area.point = [-89, 40.5]
+      area.displayName = 'Union'
+    }
     if (y >= 1940 && y <= 1945 && area.name === 'Poland') area.primary = false
     if (
       y >= 1941 &&
@@ -192,15 +222,14 @@ function renderControl(c, v) {
     if (date === y) controlHits.push({ ...area, path, color })
     c.save()
     c.clip(path, 'evenodd')
-    if (layers.terrain) {
-      c.globalAlpha = weight
-      c.globalCompositeOperation = 'destination-out'
-      c.fillRect(0, 0, innerWidth, innerHeight)
-      c.globalCompositeOperation = 'source-over'
-      c.globalAlpha = 0.65 * weight
-      c.fillStyle = color
-      c.fillRect(0, 0, innerWidth, innerHeight)
-    }
+
+    c.globalAlpha = weight
+    c.globalCompositeOperation = 'destination-out'
+    c.fillRect(0, 0, innerWidth, innerHeight)
+    c.globalCompositeOperation = 'source-over'
+    c.globalAlpha = 0.65 * weight
+    c.fillStyle = color
+    c.fillRect(0, 0, innerWidth, innerHeight)
     if (area.occupied) {
       c.globalAlpha = 0.32 * weight
       c.strokeStyle = mixColor(color, '#192136', 0.55)

@@ -397,6 +397,7 @@ const affiliations = {
     "Turks and Caicos Islands": "United Kingdom"
   },
   "1930": {
+    "Far Eastern SSR": "USSR",
     "Hong Kong": "United Kingdom",
     "Fiji": "United Kingdom",
     "American Samoa": "United States",

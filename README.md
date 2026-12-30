@@ -8,7 +8,7 @@ Open **index.html** in a browser with WebGL 2. Everything loads locally, includi
 
 ## Physical map
 
-The default map is a layered SVG. Turn off **Terrain** to see plain land and sea with lakes. **Satellite** switches to the photographic alternative. With **Terrain** off, territory fills are transparent, including in satellite view. **Borders** still controls outlines, with dashed lines for approximate extents. Geological reconstructions older than 100,000 BP use the separate plate model.
+The default map is a layered SVG. Turn off **Terrain** to see plain land and sea with lakes. **Satellite** switches to the photographic alternative. The **Borders** switch controls political colours, control zones and outlines independently of **Terrain** and **Satellite**. Geological reconstructions older than 100,000 BP use the separate plate model.
 
 The SVG is embedded as text in `data/atlas.js` for offline use. On camera changes, vectors.js projects SVG rings with D3 Geo and draws them at viewport resolution using Canvas Path2D. WebGL samples these layers in screen coordinates. Zooming preserves sharp edges up to the detail of the source. Terrain includes elevation bands, deserts, tundra and glacier outlines. These are modern physical references, not reconstructed past environments. Small landforms and shallow boundaries are generalized.
 
@@ -24,7 +24,7 @@ To rebuild with Python and Shapely, download the [source GeoJSON](https://raw.gi
 
 ## Island affiliations
 
-Each named Region links to a Territory with a shared palette colour. A region can retain a local name, such as French Polynesia, while sharing France’s colour. Click an island to inspect the affiliation. The dated links in `data/islands.js` reuse the physical SVG shore rings, so they also work for islands too small to appear in the political file. The renderer replaces partial coverage inside the island, preventing a second translucent fill. Turning Terrain off still hides all territory fills.
+Each named Region links to a Territory with a shared palette colour. A region can retain a local name, such as French Polynesia, while sharing France’s colour. Click an island to inspect the affiliation. The dated links in `data/islands.js` reuse the physical SVG shore rings, so they also work for islands too small to appear in the political file. The renderer replaces partial coverage inside the island, preventing a second translucent fill. Island colours also remain visible with Terrain off.
 
 To rebuild, install Shapely 2 and NumPy, download [Natural Earth 1:10m countries](https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries.geojson) and run `python3 scripts/islands.py countries.json` after rebuilding the atlas or boundaries. IDs depend on SVG ring order. Each date starts with the historical polygons. The script considers whole islands below two square degrees where a single historical region covers at least half the area and no other region covers more than one percent. It supplements them with [Natural Earth country data](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-countries/) for recent maps and selected dated groups including [Alaska](https://history.state.gov/milestones/1866-1898/alaska-purchase) and [Hawaii](https://history.state.gov/countries/hawaii). Two remote islets use locations from [GeoNames](https://www.geonames.org/4032413/niuatoputapu-island.html) and [Getty TGN](https://www.getty.edu/vow/TGNFullDisplay?english=Y&find=&nation=vietnam&place=&subjectid=1009437).
 
@@ -135,3 +135,12 @@ The tolerance is 0.22° at the centre of the view. For performance the repair ru
 Where two political areas share matching edges, short bends use matching quadratic Bézier curves. Junctions, long edges and sharp corners stay fixed. Picking follows these paths. Source precision 1 and 2 fills fade at the edges, with a broader gradient for level 1. Level 3 retains a crisp outline. Gradient width is a display convention, not a measured error range. Selection uses the underlying boundary within the gradient.
 
 Political fills, outlines and picking share the projected SVG shoreline and lake paths. The old distance-field morphing and land mask are retained for regression comparisons only. They are not used to animate political geometry.
+
+
+### Camera motion and country colours
+
+Drag, pinch and wheel inputs share one update per animation frame. A simplified coastline and terrain preview skips polygon repairs while moving. After 140 ms of inactivity the atlas projects the original vectors and restores shared curves and gap repairs. Toggling terrain reuses the political layer.
+
+Run `python3 scripts/neighbours.py` with Shapely 2 and Node after changing boundaries or affiliations. It considers the union of neighbouring owners across all base dates, including near misses up to 0.075 degrees. It preserves designated colours, chooses alternatives for similar neighbours and checks for exact collisions. This checks base colours. Geographic overlays, terrain and colour fades can affect visual contrast.
+
+Search for **American Civil War** to start in January 1861. Step through 1866 to see secession, estimated Confederate control, and the end of the war. See [sources and limits](data/control-sources.md).

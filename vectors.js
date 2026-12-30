@@ -72,12 +72,36 @@ function projectedPath(geometry) {
   return path
 }
 let dryLand, joinLimit, framePaths
+let navigating = false,
+  terrainVisible
+// Simplify only the moving preview. Retain all original source vertices
+// for the final orthographic projection and hit testing.
+const previews = new WeakMap()
+function motionGeometry(shape) {
+  if (!navigating) return shape
+  if (!previews.has(shape)) {
+    const coordinates = []
+    for (const [ring] of shape.coordinates) {
+      const result = [ring[0]]
+      for (const pt of ring.slice(1, -1)) {
+        const last = result.at(-1)
+        if (Math.abs(last[0] - pt[0]) + Math.abs(last[1] - pt[1]) > 0.16) result.push(pt)
+      }
+      if (result.length >= 3) coordinates.push([[...result, result[0]]])
+    }
+    previews.set(shape, { type: 'MultiPolygon', coordinates })
+  }
+  return previews.get(shape)
+}
 let viewKey = '',
   shorePath,
   lakePath
 function projectAtlas() {
-  const key = [lon, lat, r, cx, cy, dpr, canvas.width, canvas.height, layers.terrain].join('/')
-  if (key === viewKey) return
+  const key = [lon, lat, r, cx, cy, dpr, canvas.width, canvas.height, navigating].join('/')
+  if (key === viewKey) {
+    if (terrainVisible !== layers.terrain) paintPhysical()
+    return
+  }
   viewKey = key
   // Three allocates immutable WebGL storage for each canvas size.
   if (physical.width !== canvas.width || physical.height !== canvas.height) {
@@ -104,17 +128,21 @@ function projectAtlas() {
   framePaths = new WeakMap()
   islandViews.clear()
   dryLand = null
-  const shore = projectRings(physicalData.shore)
-  const lakes = projectRings(physicalData.lakes)
+  const shore = projectRings(motionGeometry(physicalData.shore))
+  const lakes = projectRings(motionGeometry(physicalData.lakes))
   shorePath = ringPath(shore)
   lakePath = ringPath(lakes)
   // Avoid expensive offsets for wide views and dense archipelagos.
-  if (joinLimit >= 5) {
+  if (!navigating && joinLimit >= 5) {
     const count = (rings) => rings.reduce((sum, ring) => sum + ring.length, 0)
     // Only the working copy for gap detection can drop subpixel detail.
     const working = count(shore) > 5000 ? ClipperLib.Clipper.CleanPolygons(shore, units * 0.65) : shore
     if (count(working) <= 5000) dryLand = combine(working, lakes, 'Difference', true)
   }
+  paintPhysical()
+}
+function paintPhysical() {
+  terrainVisible = layers.terrain
   const c = physicalInk
   c.setTransform(dpr, 0, 0, dpr, 0, 0)
   c.fillStyle = physicalData.sea
@@ -131,7 +159,7 @@ function projectAtlas() {
     for (const layer of physicalData.terrain) {
       c.globalAlpha = layer.opacity
       c.fillStyle = layer.color
-      c.fill(projectedPath(layer.shape), 'evenodd')
+      c.fill(projectedPath(motionGeometry(layer.shape)), 'evenodd')
     }
     c.restore()
   }
@@ -144,6 +172,22 @@ function onMapLand(x, y) {
     physicalInk.isPointInPath(shorePath, x * dpr, y * dpr, 'evenodd') &&
     !physicalInk.isPointInPath(lakePath, x * dpr, y * dpr, 'evenodd')
   )
+}
+const politicalShapes = new WeakMap()
+function politicalGeometry(parts) {
+  if (!politicalShapes.has(parts))
+    politicalShapes.set(parts, {
+      type: 'MultiPolygon',
+      coordinates: parts.flat().map(sphericalRing).filter(Boolean),
+    })
+  return politicalShapes.get(parts)
+}
+// The renderer needs the source rings directly. Expanding every coordinate
+// into a dated Region is only necessary for model queries.
+const renderRows = new Map()
+function renderSnapshot(date) {
+  if (!renderRows.has(date)) renderRows.set(date, snapshotRows(date))
+  return renderRows.get(date)
 }
 function regionPaths(records, date) {
   const cached = framePaths.get(records)
@@ -162,12 +206,7 @@ function regionPaths(records, date) {
     const style = appearance(name, shown, zoneColor(name))
     const color = successor ? mixColor(base, mapColor(successor, shown, date), fraction) : base
     const displayName = successor && fraction >= 0.5 ? successor : style.label
-    const rings = cached
-      ? null
-      : projectRings({
-          type: 'MultiPolygon',
-          coordinates: parts.flat().map(sphericalRing).filter(Boolean),
-        })
+    const rings = cached ? null : projectRings(politicalGeometry(parts))
     const culture =
       /hunter|gather|tribe|forest|paleo|mesolithic|neolithic|australian|pastoral|taiga|shellfish|finn[o]|pampas|plain bison|cereal farmers/i.test(
         name,
@@ -180,7 +219,7 @@ function regionPaths(records, date) {
     return entries
   }
   if (dryLand) joinGaps(entries, dryLand, joinLimit)
-  const bends = joinLimit >= 2 ? sharedBends(entries, (r * Math.PI) / 180) : null
+  const bends = !navigating && joinLimit >= 2 ? sharedBends(entries, (r * Math.PI) / 180) : null
   for (const entry of entries) {
     entry.path = ringPath(entry.rings, entry.culture ? null : bends)
     delete entry.rings
@@ -238,14 +277,12 @@ function drawTerritories() {
   // Composite completed fills, not individual translucent polygons. This
   // keeps unchanged areas at constant opacity and avoids doubled strokes.
   for (const { date, weight } of frames) {
-    if (!layers.terrain && date !== selected) continue
-    const entries = regionPaths(snapshotAt(date), date)
+    const entries = regionPaths(renderSnapshot(date), date)
     const islands = islandAreas(date, entries)
     if (date === selected) {
       regions = entries
       islandHits = islands
     }
-    if (!layers.terrain) continue
     stage.setTransform(dpr, 0, 0, dpr, 0, 0)
     stage.clearRect(0, 0, innerWidth + 1, innerHeight + 1)
     for (const precision of [1, 2, 3]) {
@@ -281,9 +318,9 @@ function drawTerritories() {
   c.lineJoin = 'round'
   c.lineWidth = 1.15
   for (const a of regions) {
-    if (a.culture || (layers.terrain && a.precision < 3)) continue
-    c.setLineDash(a.precision < 3 ? [3, 4] : [])
-    c.globalAlpha = outline * a.alpha * (a.precision < 3 ? 0.52 : 0.78)
+    if (a.culture || a.precision < 3) continue
+    c.setLineDash([])
+    c.globalAlpha = outline * a.alpha * 0.78
     c.strokeStyle = layers.satellite ? a.color : mixColor(a.color, '#302938', 0.55)
     c.stroke(a.path)
   }

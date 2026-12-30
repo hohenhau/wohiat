@@ -24,3 +24,14 @@ The atlas clips hand-drawn, generalized front lines to the [Historical Basemaps]
 - The [partition of Poland](https://encyclopedia.ushmm.org/content/en/article/invasion-of-poland-fall-1939) appears in 1940 and 1941. German occupation extends over the former eastern zone from 1942. The [January 1945 front](https://encyclopedia.ushmm.org/content/en/article/poland-in-1945) separates the German-held west and Soviet-held east before Warsaw fell. Poland continued to have a government in exile.
 - The [French demarcation line](https://www.cheminsdememoire.gouv.fr/fr/la-ligne-de-demarcation-0) separates the German-occupied zone and Vichy France in 1941 and 1942. The [November 1942 occupation](https://encyclopedia.ushmm.org/content/en/article/france) extends into the southern zone from 1943. Small Atlantic pockets and the Colmar pocket in 1945 are omitted.
 - [Mussolini](https://encyclopedia.ushmm.org/content/en/article/benito-mussolini-1) became prime minister in October 1922 and lost power in July 1943. The atlas changes Italy’s colour on the 1923 map. The January 1944 and 1945 maps distinguish the German-backed Italian Social Republic from the south. The front is schematic.
+
+## American Civil War
+
+The January 1861 map shows South Carolina’s secession before the Confederacy formed. The 1862–65 hatching estimates Confederate control inside the eleven seceding states. The Union colour underneath returns as federal forces advance. The January 1866 view follows the major surrenders. Blue-green areas around the Mississippi represent a schematic corridor, with its width exaggerated for legibility. Sherman’s route is not treated as permanent occupation.
+
+These are editorial reconstructions. They omit contested border-state campaigns, Indian Territory, many garrisons and local changes between annual dates. The Virginia outline uses modern West Virginia as a rough exclusion for the northwest. Unhatched areas do not imply continuous Union military presence.
+
+- [National Park Service, South Carolina operations](https://www.nps.gov/civilwar/southcarolina.htm) and [Vicksburg](https://www.nps.gov/civilwar/search-battles-detail.htm?battleCode=MS011)
+- [Library of Congress, tracing Sherman’s march](https://blogs.loc.gov/maps/2023/09/tracing-general-shermans-march-to-the-sea/)
+- [National Archives guide to Civil War maps](https://www.archives.gov/files/publications/general-info-leaflets/guide-to-civil-war-maps.pdf)
+- To rebuild, run `python3 scripts/civil-war.py states.json` with Shapely 2 and [Natural Earth 1:50m states and provinces](https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_1_states_provinces.geojson) saved as states.json.

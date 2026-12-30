@@ -244,9 +244,32 @@ document.querySelectorAll('nav button').forEach((b) => (b.onclick = () => switch
 $('#fold').onclick = () => $('aside').classList.toggle('folded')
 if (innerWidth < 761 || innerHeight < 680) $('aside').classList.add('folded')
 $('#reset').onclick = home
-function magnify(factor) {
-  zoom = clamp(zoom * factor, 0.6, 100)
+// Coalesce input to one preview per display frame. The settled frame restores
+// full coast detail and clipping before any point selection.
+let cameraFrame = 0,
+  cameraTimer
+function previewCamera() {
+  clearTimeout(cameraTimer)
+  if (!cameraFrame)
+    cameraFrame = requestAnimationFrame(() => {
+      cameraFrame = 0
+      navigating = true
+      draw()
+      cameraTimer = setTimeout(settleCamera, 140)
+    })
+}
+function settleCamera() {
+  clearTimeout(cameraTimer)
+  if (!cameraFrame && !navigating) return
+  cancelAnimationFrame(cameraFrame)
+  cameraFrame = 0
+  navigating = false
   draw()
+}
+function magnify(factor, continuous = false) {
+  zoom = clamp(zoom * factor, 0.6, 100)
+  if (continuous) previewCamera()
+  else draw()
 }
 $('#plus').onclick = () => magnify(1.45)
 $('#minus').onclick = () => magnify(1 / 1.45)
@@ -384,7 +407,7 @@ canvas.ondblclick = (e) => {
 }
 canvas.onwheel = (e) => {
   e.preventDefault()
-  magnify(Math.exp(-e.deltaY * 0.0017))
+  magnify(Math.exp(-e.deltaY * 0.0017), true)
 }
 let drag,
   moved,
@@ -402,7 +425,7 @@ canvas.onpointermove = (e) => {
   if (pointers.size === 2) {
     let [a, b] = pointers.values(),
       d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
-    if (distance && d) magnify(d / distance)
+    if (distance && d) magnify(d / distance, true)
     distance = d
     drag = null
     moved = true
@@ -416,7 +439,7 @@ canvas.onpointermove = (e) => {
   if (!moved) return
   lon = ((((a - dx / (size * rad * Math.max(0.28, Math.cos(b * rad))) + 180) % 360) + 360) % 360) - 180
   lat = clamp(b + dy / (size * rad), -90, 90)
-  draw()
+  previewCamera()
 }
 function closeDetails() {
   const redraw = !!selectedLife
@@ -512,6 +535,7 @@ canvas.onpointerup = (e) => {
   pointers.delete(e.pointerId)
   distance = null
   if (!drag || moved) return
+  settleCamera()
   drag = null
   closeDetails()
   let x = e.clientX,
@@ -655,6 +679,9 @@ $('#search').onclick = () => {
         showArea(regions.find((a) => a.name === 'Germany'))
       })
     for (const [name, date, x, y, id] of [
+      ['American Civil War · secession', 1861, -87, 35, 'civil1861'],
+      ['American Civil War · Confederate States', 1862, -87, 35, 'civil1862'],
+      ['American Civil War · Mississippi divided', 1864, -87, 35, 'civil1864'],
       ['Vichy France', 1941, 3.43, 46.13, 'southFrance'],
       ['Fascist Italy', 1923, 12, 43, null],
       ['Occupied Poland', 1940, 21, 52, 'polandWest'],
@@ -666,7 +693,7 @@ $('#search').onclick = () => {
           switchTo('human')
           lon = x
           lat = y
-          zoom = 7
+          zoom = id?.startsWith('civil') ? 5 : 7
           change(date)
           showArea(id ? controlHits.find((a) => a.id === id) : regions.find((a) => a.name === 'Italy'))
         })

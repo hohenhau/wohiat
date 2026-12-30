@@ -2,12 +2,24 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs'),
   vm = require('node:vm')
-const { controlAreas, transitionPlan, containsPoint, appearance, snapshotAt } = vm.runInNewContext(
-  ['temporal', 'morph', 'data/boundaries', 'data/central', 'data/ukraine', 'data/fronts', 'control']
-    .map((n) => fs.readFileSync(__dirname + '/../' + n + '.js', 'utf8'))
-    .join('\n') +
-    ';const years=Object.keys(boundaries).map(Number).sort((a,b)=>a-b);({controlAreas,transitionPlan,containsPoint,appearance,snapshotAt})',
-)
+const { controlAreas, transitionPlan, containsPoint, appearance, snapshotAt, mapColor } =
+  vm.runInNewContext(
+    [
+      'temporal',
+      'morph',
+      'data/boundaries',
+      'data/central',
+      'data/ukraine',
+      'data/fronts',
+      'data/affiliations',
+      'data/neighbours',
+      'data/civil-war',
+      'control',
+    ]
+      .map((n) => fs.readFileSync(__dirname + '/../' + n + '.js', 'utf8'))
+      .join('\n') +
+      ';const years=Object.keys(boundaries).map(Number).sort((a,b)=>a-b);({controlAreas,transitionPlan,containsPoint,appearance,snapshotAt,mapColor})',
+  )
 function at(parts, x, y) {
   return parts.some((rings) => rings.filter((ring) => containsPoint(ring, x, y)).length % 2)
 }
@@ -66,4 +78,35 @@ test('1825 uses shared 1815 borders and restores the missing Netherlands', () =>
   const covered = source.filter(([name, , , parts]) => at(parts, 11.58, 48.14))
   assert.equal(covered.length, 1)
   assert.equal(covered[0][0], 'Bavaria')
+})
+test('Civil War control changes on 1 January and ends after the 1865 surrenders', () => {
+  const south = 'Confederate States'
+  assert.equal(power(1860, -81, 34), undefined)
+  assert.equal(power(1861, -81, 34), 'South Carolina')
+  assert.equal(power(1861, -86.78, 36.16), undefined)
+  for (const [x, y, last] of [
+    [-86.78, 36.16, 1862],
+    [-90.06, 29.95, 1862],
+    [-90.88, 32.35, 1863],
+    [-81.09, 32.08, 1864],
+    [-77.44, 37.54, 1865],
+  ]) {
+    assert.equal(power(last, x, y), south)
+    assert.equal(power(last + 1, x, y), undefined)
+  }
+  assert.equal(power(1864, -96.8, 32.77), south)
+  assert.equal(power(1864, -84.4, 32.7), south)
+  assert.equal(power(1864, -77.04, 38.9), undefined)
+  assert.equal(controlAreas(1866).length, 0)
+})
+test('Japan contrasts with Soviet territory across names and affiliations', () => {
+  for (const y of [1920, 1930, 1938]) {
+    const soviet = mapColor('USSR', y, y)
+    for (const name of ['Japan', 'Imperial Japan', 'Empire of Japan']) {
+      const japan = mapColor(name, y, y)
+      const rgb = (c) => Buffer.from(c.slice(1), 'hex')
+      assert.ok(Math.hypot(...Array.from(rgb(soviet), (v, i) => v - rgb(japan)[i])) > 140)
+    }
+  }
+  assert.equal(mapColor('USSR', 1935, 1930), mapColor('Far Eastern SSR', 1935, 1930))
 })

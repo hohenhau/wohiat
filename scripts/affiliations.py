@@ -16,6 +16,7 @@ powers = {'United Kingdom', 'England and Ireland', 'Spain', 'France', 'Portugal'
           'Italy', 'Empire of Japan', 'Denmark', 'Denmark-Norway'}
 # Fill gaps where a named colony is self-referential in the source.
 rules = [
+    (1930, 1930, 'USSR', 'Far Eastern SSR'),
     (1500, 1815, 'Spain', 'Viceroyalty of New Spain|Viceroyalty of Peru|Viceroyalty of New Granada|Viceroyalty of the Río de la Plata|Cuba (Spain)|Hispaniola (Spain)|Florida (Spain)|Santo Domingo (Spain)'),
     (1500, 1815, 'Portugal', 'Portuguese Brazil|Viceroyalty of Brazil'),
     (1565, 1878, 'Spain', 'Philippines|Cuba|Puerto Rico'),

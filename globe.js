@@ -196,7 +196,7 @@ function updateMap() {
     mode,
     mode === 'human' ? shown : ancient() ? snapshot : Math.round(year / 100),
     mode === 'human' ? viewKey : '',
-    JSON.stringify(layers),
+    mode === 'human' ? [layers.borders, layers.satellite].join('/') : JSON.stringify(layers),
   ].join()
   if (key === lastKey) return
   const enteringHuman = !lastKey || !lastKey.startsWith('human,')
