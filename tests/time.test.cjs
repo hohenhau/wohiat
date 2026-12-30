@@ -216,9 +216,10 @@ test('sparse maps share fill weight and select just one outline and picking date
   }
   assert.equal(plan(1350).frames[0].weight, 0.5)
   assert.equal(plan(1410).frames.length, 2)
-  for (let year of [1400, 1425, 1430]) {
+  assert.equal(plan(1425).frames.length, 2)
+  for (let year of [1400, 1430]) {
     assert.equal(plan(year).frames.length, 1)
-    assert.equal(plan(year).selected, null)
+    assert.equal(plan(year).selected, year)
   }
 })
 test('the Russian mainland survives the transition with one primary label and stable opacity', () => {

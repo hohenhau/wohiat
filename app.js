@@ -485,6 +485,14 @@ function showFeature(f) {
   draw()
 }
 function showArea(a) {
+  if (!a) return
+  if (a.note)
+    return inspect(
+      a.displayName,
+      '1 January ' + a.date + ' · ' + (a.occupied ? 'Military control' : 'Administration'),
+      a.note,
+    )
+
   inspect(
     a.displayName,
     boundaryCaption(),
@@ -515,6 +523,7 @@ canvas.onpointerup = (e) => {
   let p = invert(x, y)
   if (p && onMapLand(x, y)) {
     let a =
+      controlHits.find((a) => politicalInk.isPointInPath(a.path, x * dpr, y * dpr, 'evenodd')) ??
       islandHits.find((a) => politicalInk.isPointInPath(a.path, x * dpr, y * dpr, 'evenodd')) ??
       regions.find(
         (a) => a.alpha > 0.1 && politicalInk.isPointInPath(a.path, x * dpr, y * dpr, 'evenodd'),
@@ -537,7 +546,7 @@ $('#info').onclick = $('#source').onclick = () =>
   modal(`
 <h2>World Historic Atlas</h2>
 <p>Drag the globe to rotate. Scroll or pinch to zoom. Double-click to centre and zoom in. Drag or scroll the ruler to travel through time. Click the date to jump. In the Human Epoch, click or hold one, two or three chevrons to move 1, 10 or 100 years in either direction.</p>
-<p><b>Human Epoch</b> uses 53 <a href="https://github.com/aourednik/historical-basemaps" target="_blank">Historical Basemaps</a> by André Ourednik and contributors (GPL-3.0). Tints distinguish regions and cultures. Maps at least 20 years apart blend colors. Outlines and labels follow the nearer map. Shorter gaps use estimated border movement. They cannot establish the date of a conquest or treaty.</p>
+<p><b>Human Epoch</b> uses 53 <a href="https://github.com/aourednik/historical-basemaps" target="_blank">Historical Basemaps</a> by André Ourednik and contributors (GPL-3.0). Tints distinguish regions and cultures. Maps fade between source dates. Hatching indicates estimated military control on 1 January. Selected fronts are approximate. <a href="data/control-sources.md">Map sources</a>. Ukraine contains information from <a href="https://github.com/zhukovyuri/VIINA">VIINA</a>, made available under <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>.</p>
 <p><b>Geological Time</b> uses years before present (BP) and millions of years ago (Ma). The last 100,000 years use an illustrative sea-level curve over modern Mapzen seabed depths. Ice outlines are schematic. <a href="data/terrain-credits.md">Terrain credits</a></p>
 <p>The older view shows present-day coastlines rotated at 10 million year intervals (Ma) using <a href="https://www.earthbyte.org/update-to-the-muller-et-al-2019-plate-reconstructions/" target="_blank">Müller et al. 2019</a> via GPlates, simplified under CC BY-SA 4.0. Ancient shorelines differed.</p>
 <p>Atlas · Natural Earth land, water and physical regions with Mapzen elevation bands. The Rivers layer shows modern courses of 100 rivers ranked by mapped length in <a href="https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-rivers-lake-centerlines/" target="_blank">Natural Earth</a>. Optional satellite imagery · NASA Blue Marble, July 2004. Events, city dates and life routes are selected examples. Search with /.</p>`)
@@ -645,6 +654,22 @@ $('#search').onclick = () => {
         change(1933)
         showArea(regions.find((a) => a.name === 'Germany'))
       })
+    for (const [name, date, x, y, id] of [
+      ['Vichy France', 1941, 3.43, 46.13, 'southFrance'],
+      ['Fascist Italy', 1923, 12, 43, null],
+      ['Occupied Poland', 1940, 21, 52, 'polandWest'],
+      ['Ukraine · occupied areas', 2026, 35, 47.5, 'ua2026'],
+    ])
+      if (q && name.toLowerCase().includes(q))
+        row(name, format(date, 'human'), () => {
+          layers.borders = true
+          switchTo('human')
+          lon = x
+          lat = y
+          zoom = 7
+          change(date)
+          showArea(id ? controlHits.find((a) => a.id === id) : regions.find((a) => a.name === 'Italy'))
+        })
     const seen = new Set()
     for (let t of [...years].sort(
       (a, b) => Math.abs(a - configs.human.value) - Math.abs(b - configs.human.value),
@@ -653,12 +678,13 @@ $('#search').onclick = () => {
         const n = sourceName === 'USSR' ? appearance(sourceName, t, '#000000').label : sourceName
         if (seen.has(n) || !(q ? n.toLowerCase().includes(q) : n === 'Roman Empire')) continue
         seen.add(n)
-        row(n, format(t, 'human'), () => {
+        const date = t === 1938 || t === 1945 ? t + 1 : t
+        row(n, format(date, 'human'), () => {
           layers.borders = true
           switchTo('human')
           ;[lon, lat] = p
           zoom = 1.45
-          change(t)
+          change(date)
           showArea(regions.find((a) => a.name === sourceName))
         })
         if (seen.size === 30) return

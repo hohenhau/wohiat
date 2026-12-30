@@ -239,7 +239,7 @@ function drawTerritories() {
   // keeps unchanged areas at constant opacity and avoids doubled strokes.
   for (const { date, weight } of frames) {
     if (!layers.terrain && date !== selected) continue
-    const entries = regionPaths(date === null ? interpolateRegions(shown) : snapshotAt(date), date)
+    const entries = regionPaths(snapshotAt(date), date)
     const islands = islandAreas(date, entries)
     if (date === selected) {
       regions = entries
@@ -288,6 +288,7 @@ function drawTerritories() {
     c.stroke(a.path)
   }
   c.restore()
+  renderControl(c, shown)
   c.globalAlpha = 1
   c.globalCompositeOperation = 'destination-in'
   c.fill(shorePath, 'evenodd')

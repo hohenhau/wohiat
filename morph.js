@@ -233,26 +233,38 @@ function adjacent(v) {
   if (j < 0) return [years.at(-1), years.at(-1)]
   return [j === 0 || years[j] === v ? years[j] : years[j - 1], years[j]]
 }
-// Long gaps have no evidence for year-by-year frontier movement.
+// Blend two complete, immutable snapshots. Regime dates and fronts are
+// independent of the sparse base maps. The 1945 source is post-surrender.
 function transitionPlan(v) {
-  const [a, b] = adjacent(v)
-  if (a === b || b - a < 20) return { frames: [{ date: null, weight: 1 }], selected: null, outline: 1 }
-  const t = territorialFraction('Rome', a, b, v)
-  const weight = t * t * (3 - 2 * t)
-  return {
-    frames: [
-      { date: a, weight: 1 - weight },
-      { date: b, weight },
-    ],
-    selected: weight <= 0.5 ? a : b,
-    outline: 0.25 + 0.75 * Math.abs(2 * weight - 1),
+  let [a, b] = adjacent(v)
+  let t = a === b ? 0 : territorialFraction('Rome', a, b, v)
+  if (v >= 1914 && v < 1920) t = Math.max(0, Math.min(1, v - 1918))
+  if (v >= 1930 && v < 1946) {
+    if (v < 1939) {
+      a = 1930
+      b = 1938
+      t = Math.max(0, v - 1938)
+    } else {
+      a = 1938
+      b = 1945
+      t = Math.max(0, v - 1945)
+    }
   }
+  if (v >= 1946 && v < 1960) t = (v - 1946) / 14
+  const weight = t * t * (3 - 2 * t)
+  const selected = weight <= 0.5 ? a : b
+  const frames = [
+    { date: a, weight: 1 - weight },
+    { date: b, weight },
+  ].filter((f) => f.weight > 0)
+  return { frames, selected, outline: 0.25 + 0.75 * Math.abs(2 * weight - 1) }
 }
 function boundaryCaption() {
-  const [a, b] = adjacent(year)
-  if (a === b) return 'Boundary map · ' + format(a)
-  const { selected } = transitionPlan(year)
-  return (selected === null ? 'Interpolated' : 'Color blend') + ' · ' + format(a) + ' – ' + format(b)
+  const annual = controlCaption(year)
+  if (annual) return annual
+  const { frames, selected } = transitionPlan(year)
+  if (frames.length === 1) return 'Boundary map · ' + format(selected)
+  return 'Colour fade · ' + format(frames[0].date) + ' – ' + format(frames[1].date)
 }
 // A political change has its own date, independent of geometry snapshots.
 // A source label can change without a constitutional change.
@@ -262,8 +274,9 @@ function polityKey(name) {
 }
 const politicalChanges = [
   { zone: 'Rome', start: -27, end: 300, label: 'Roman Empire', color: '#ff785e' },
-  { zone: 'Germany', start: 1933, end: 1945, label: 'Nazi Germany', color: '#b95960' },
-  { zone: 'East Prussia', start: 1933, end: 1945, label: 'East Prussia', color: '#b95960' },
+  { zone: 'Italy', start: 1923, end: 1944, label: 'Fascist Italy', color: '#596d3f' },
+  { zone: 'Germany', start: 1933, end: 1946, label: 'Nazi Germany', color: '#5e6379' },
+  { zone: 'East Prussia', start: 1933, end: 1945, label: 'East Prussia', color: '#5e6379' },
 ]
 function appearance(zone, v, base) {
   const key = polityKey(zone)

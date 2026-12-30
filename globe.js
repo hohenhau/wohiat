@@ -203,6 +203,7 @@ function updateMap() {
   lastKey = key
   regions = []
   islandHits = []
+  controlHits = []
   if (mode === 'human') {
     if (layers.borders) drawTerritories()
     if (enteringHuman) {
@@ -437,6 +438,16 @@ function draw() {
     for (let { f, x, y } of hits) {
       if (layers.labels) label(f.name, x, y - 14, '500 12px sans-serif', '#fff7e6', 0.2)
     }
+    if (layers.labels && r > 570)
+      for (const area of controlHits) {
+        if (!area.point) continue
+        const [x, y, z] = project(area.point)
+        const title = area.name
+          .replace('German occupation of Poland', 'German zone')
+          .replace('Soviet occupation of Poland', 'Soviet zone')
+          .replace('German occupation of France', 'Occupied France')
+        if (z > 0.45) label(title.toUpperCase(), x, y, 'bold 11px Georgia', '#fff0d5', 0.7)
+      }
     if (layers.labels)
       for (let a of regions) {
         if (!a.primary || a.major || a.culture || a.name.length > 26 || (r < 360 && a.name.length > 10))

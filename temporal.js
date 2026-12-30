@@ -141,11 +141,19 @@ const powerColors = new Map(
     France: '#638dcc',
     'German Empire': '#827497',
     Germany: '#827497',
+    Prussia: '#6997b5',
+    Thuringia: '#bc8a77',
+    Hanover: '#7caf8c',
+    Bavaria: '#8395c4',
     Belgium: '#e6bb54',
     Portugal: '#539d80',
     Spain: '#db9147',
     Netherlands: '#dd7946',
     Italy: '#8dbb66',
+    'Italian Social Republic': '#596d3f',
+    'Vichy France': '#8c75aa',
+    Ukraine: '#e4b54c',
+    Russia: '#b57683',
     'United States': '#51999f',
     'Empire of Japan': '#c95a59',
     Denmark: '#95527b',
@@ -200,6 +208,10 @@ class Region extends Temporal {
 // mainland and island records together, with one label and pick target.
 function snapshotRows(time) {
   const rows = boundaries[time]
+  if (time === 1815 && typeof central1815 !== 'undefined') {
+    const replaced = new Set(central1815.map((row) => row[0]))
+    return [...rows.filter((row) => !replaced.has(row[0])), ...central1815]
+  }
   if (![1914, 1920, 1930].includes(time)) return rows
   const source = time === 1914 ? 'Russian Empire' : time === 1920 ? 'USSR' : 'White Russia'
   const duplicate = time === 1920 ? boundaries[1938]?.find((row) => row[0] === 'USSR')?.[3] : null

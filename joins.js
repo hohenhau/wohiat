@@ -143,16 +143,40 @@ function joinGaps(entries, land, limit) {
   const core = grow(free, -limit / 2)
   let gaps = combine(free, grow(core, limit / 2), 'Difference')
   if (!gaps.length) return
+  // Most inland areas cannot touch a coastal gap. Reject them before
+  // offsetting or intersecting polygons with the full shoreline.
+  const gapBounds = gaps.map((g) => ClipperLib.Clipper.GetBounds([g]))
+  const padding = limit * units
   // Prefer stronger holdings during a fade. Never paint a disconnected island.
   for (const zone of zones.sort((a, b) => b.alpha - a.alpha)) {
     if (!gaps.length) break
+    if (!zone.shape.length) continue
+    const box = ClipperLib.Clipper.GetBounds(zone.shape)
+    if (
+      !gapBounds.some(
+        (b) =>
+          b.right >= box.left - padding &&
+          b.left <= box.right + padding &&
+          b.bottom >= box.top - padding &&
+          b.top <= box.bottom + padding,
+      )
+    )
+      continue
     const dry = combine(zone.shape, land, 'Intersection')
     if (!dry.length) continue
     const near = combine(gaps, grow(dry, limit), 'Intersection')
     if (!near.length) continue
     const contact = grow(dry, 0.03)
     const patches = near.filter(
-      (ring) => ClipperLib.Clipper.Area(ring) > 0 && combine([ring], contact, 'Intersection').length,
+      (ring) =>
+        ClipperLib.Clipper.Area(ring) > 0 &&
+        ring.some((pt) =>
+          contact.reduce(
+            (inside, polygon) =>
+              ClipperLib.Clipper.PointInPolygon(pt, polygon) !== 0 ? !inside : inside,
+            false,
+          ),
+        ),
     )
     if (!patches.length) continue
     const patch = combine(patches, near, 'Intersection')
