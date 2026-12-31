@@ -71,17 +71,21 @@ function projectedPath(geometry) {
   trace.context(path)(geometry)
   return path
 }
-let dryLand, joinLimit, framePaths
+let dryLand, joinLimit, framePaths, projectedLand
 let navigating = false,
   terrainVisible
 // Simplify only the moving preview. Retain all original source vertices
 // for the final orthographic projection and hit testing.
 const previews = new WeakMap()
 function motionGeometry(shape) {
-  if (!navigating) return shape
+  if (!navigating || (shape === physicalData.shore && joinLimit >= 8)) return shape
   if (!previews.has(shape)) {
     const coordinates = []
     for (const [ring] of shape.coordinates) {
+      if (shape === physicalData.shore && ring.length < 60) {
+        coordinates.push([ring])
+        continue
+      }
       const result = [ring[0]]
       for (const pt of ring.slice(1, -1)) {
         const last = result.at(-1)
@@ -116,7 +120,7 @@ function projectAtlas() {
     }
   }
   joinLimit = ((r * Math.PI) / 180) * 0.22
-  const pad = Math.max(12, joinLimit * 2)
+  const pad = Math.max(joinLimit >= 4 ? 160 : 12, joinLimit * 2)
   projection
     .translate([cx, cy])
     .scale(r)
@@ -128,15 +132,22 @@ function projectAtlas() {
   framePaths = new WeakMap()
   islandViews.clear()
   dryLand = null
-  const shore = projectRings(motionGeometry(physicalData.shore))
-  const lakes = projectRings(motionGeometry(physicalData.lakes))
+  const previous = panGeometry(physicalData)
+  const shore = previous ? reproject(previous[0]) : projectRings(motionGeometry(physicalData.shore))
+  const lakes = previous ? reproject(previous[1]) : projectRings(motionGeometry(physicalData.lakes))
+  if (!previous && joinLimit >= 4) rememberView(physicalData, [shore, lakes])
   shorePath = ringPath(shore)
   lakePath = ringPath(lakes)
-  if (!navigating && joinLimit >= 4) {
-    const working = ClipperLib.Clipper.CleanPolygons(shore, units * 0.12)
+  projectedLand = { shore, lakes }
+  paintPhysical()
+}
+function visibleLand() {
+  if (!dryLand && joinLimit >= 4) {
+    const { shore, lakes } = projectedLand
+    const working = ClipperLib.Clipper.CleanPolygons(shore, units * (navigating ? 0.6 : 0.12))
     dryLand = combine(working, lakes, 'Difference', true)
   }
-  paintPhysical()
+  return dryLand
 }
 function paintPhysical() {
   terrainVisible = layers.terrain
@@ -186,8 +197,35 @@ function renderSnapshot(date) {
   if (!renderRows.has(date)) renderRows.set(date, rhineRows(snapshotRows(date), date))
   return renderRows.get(date)
 }
+// Retain the joined geometry in geographic coordinates with a 160px gutter.
+// Only reuse it while the whole viewport stays inside that footprint and
+// well away from the globe limb. Always refresh on release or scale change.
+const joinedViews = new WeakMap()
+function panGeometry(records) {
+  const view = joinedViews.get(records)
+  if (!navigating || !view || view.r !== r || view.w !== innerWidth || view.h !== innerHeight) return
+  const movement = Math.abs(lat - view.lat) + Math.abs(((lon - view.lon + 540) % 360) - 180)
+  if (((movement * Math.PI) / 180) * r > 112) return
+  return view.polygons
+}
+function reproject(rings) {
+  return rings.map((ring) =>
+    ring.map((point) => {
+      const [x, y] = projection(point)
+      return { X: Math.round(x * units), Y: Math.round(y * units) }
+    }),
+  )
+}
+function rememberView(records, groups) {
+  if (Math.hypot(cx + 160, Math.max(cy, innerHeight - cy) + 160) >= r * 0.9) return
+  const polygons = groups.map((rings) =>
+    rings.map((ring) => ring.map((p) => projection.invert([p.X / units, p.Y / units]))),
+  )
+  joinedViews.set(records, { lon, lat, r, w: innerWidth, h: innerHeight, polygons })
+}
 function regionPaths(records, date) {
   const cached = framePaths.get(records)
+  const joined = !cached && panGeometry(records)
   const entries = []
   for (const [
     name,
@@ -203,7 +241,11 @@ function regionPaths(records, date) {
     const style = appearance(name, shown, zoneColor(name))
     const color = successor ? mixColor(base, mapColor(successor, shown, date), fraction) : base
     const displayName = successor && fraction >= 0.5 ? successor : style.label
-    const rings = cached ? null : projectRings(politicalGeometry(parts))
+    const rings = cached
+      ? null
+      : joined
+        ? reproject(joined[entries.length])
+        : projectRings(politicalGeometry(parts))
     const culture =
       /hunter|gather|tribe|forest|paleo|mesolithic|neolithic|australian|pastoral|taiga|shellfish|finn[o]|pampas|plain bison|cereal farmers/i.test(
         name,
@@ -215,10 +257,14 @@ function regionPaths(records, date) {
     entries.forEach((entry, i) => (entry.path = cached[i]))
     return entries
   }
-  if (dryLand) {
-    const dense = joinLimit < 5 || dryLand.reduce((n, r) => n + r.length, 0) > 5000
+  if (!joined && visibleLand()) {
+    const dense = navigating || joinLimit < 5 || dryLand.reduce((n, r) => n + r.length, 0) > 5000
     const coastLimit = date >= 1878 ? joinLimit * 2.35 : dense ? joinLimit : 0
     joinGaps(entries, dryLand, joinLimit, coastLimit)
+    rememberView(
+      records,
+      entries.map((entry) => entry.rings),
+    )
   }
   const bends = !navigating && joinLimit >= 2 ? sharedBends(entries, (r * Math.PI) / 180) : null
   for (const entry of entries) {

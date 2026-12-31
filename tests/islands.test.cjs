@@ -59,3 +59,38 @@ test('Frisian and Danish islands match the mainland on both sides of the 1950 fa
     for (const id of [932, 933, 1750, 2629]) assert.equal(affiliation(year, id), 'Denmark')
   }
 })
+test('Mediterranean islands stay covered on both sides of the 1782 fade', () => {
+  for (const year of [1715, 1783]) {
+    for (const id of [894, 898, 2989, 2990, 3204, 3205, 3206, 875, 2599, 906, 907, 908])
+      assert.ok(affiliation(year, id), year + ' ring ' + id)
+    for (const id of [894, 898, 2989]) assert.equal(affiliation(year, id), 'Spain')
+  }
+  assert.equal(affiliation(1783, 3205), 'Kingdom of Sardinia')
+  assert.equal(affiliation(1783, 3206), 'France')
+  assert.equal(affiliation(1783, 875), 'Malta|Order of St John')
+})
+test('date-specific transfers take precedence over a multi-decade fade', () => {
+  const transfer = vm.runInNewContext(
+    fs.readFileSync(__dirname + '/../islands.js', 'utf8') + ';islandTransfer',
+  )
+  assert.equal(transfer(2990, 1782), 'United Kingdom')
+  assert.equal(transfer(2990, 1783), 'Spain')
+  assert.equal(transfer(3206, 1765), 'Corsican Republic')
+  assert.equal(transfer(3206, 1782), 'France')
+  assert.equal(transfer(3205, 1782), 'Kingdom of Sardinia')
+  assert.equal(transfer(3205, 2010), null)
+})
+test('all dates use well-formed affiliation keys, including flagged estimates', () => {
+  for (const groups of Object.values(links))
+    for (const key of Object.keys(groups)) {
+      const parts = key.replace(/\|~$/, '').split('|')
+      assert.ok(parts.length <= 2 && parts.every((p) => p && p !== '~'), key)
+    }
+})
+test('large western Mediterranean islands remain assigned across early modern and later maps', () => {
+  for (const year of Object.keys(links)
+    .map(Number)
+    .filter((y) => y >= 1492))
+    for (const id of [2989, 2990, 3204, 3205, 3206])
+      assert.ok(affiliation(year, id), year + ' ring ' + id)
+})

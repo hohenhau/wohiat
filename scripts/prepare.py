@@ -23,7 +23,7 @@ for row in json.load(open('years.json'))['years'][1:]:
  d=[]
  for f in json.load(open('history/'+row['filename']))['features']:
   p=f['properties']
-  n=(p.get('NAME') or '').strip()
+  n=(p.get('NAME') or '').strip().replace('Burgandy', 'Burgundy')
   if not n or not f.get('geometry'): continue
   rings=simplify(f['geometry'],.113)
   if rings:

@@ -221,6 +221,8 @@ class Region extends Temporal {
 // mainland and island records together, with one label and pick target.
 function snapshotRows(time) {
   const rows = boundaries[time]
+  // Normalize the spelling in legacy snapshots as well as future builds.
+  for (const row of rows) if (row[0] === 'Burgandy') row[0] = 'Burgundy'
   if (
     [1994, 2000, 2010].includes(time) &&
     typeof swissMainland !== 'undefined' &&

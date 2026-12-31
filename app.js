@@ -100,7 +100,7 @@ function format(v, m = mode) {
       : Math.abs(v) >= 1000000
         ? +(Math.abs(v) / 1e6).toFixed(2) + ' Ma'
         : Math.abs(Math.round(v)).toLocaleString('en-US') + ' BP'
-  return Math.abs(v).toLocaleString('en-US') + (v < 0 ? ' BCE' : ' CE')
+  return Math.abs(v).toLocaleString('en-US') + (v < 0 ? ' BCE' : '')
 }
 let selectedRecord = null
 function timeline() {
@@ -140,7 +140,7 @@ function timeline() {
     g.globalAlpha = v > config.end ? 0.42 : 1
     g.fillStyle = '#bdc7d5'
     g.fillText(
-      !v && mode === 'human' ? '1 CE' : format(mode === 'deep' ? geoConvert(v, true) : v),
+      !v && mode === 'human' ? '1' : format(mode === 'deep' ? geoConvert(v, true) : v),
       x(!v && mode === 'human' ? 1 : v),
       Math.min(54, h - 8),
     )
@@ -701,7 +701,11 @@ function showArea(a) {
     (polityKey(a.name) === 'Rome'
       ? 'Julius Caesar was assassinated in 44 BCE. The atlas marks the start of imperial rule in 27 BCE, when the Senate gave Octavian the title Augustus. '
       : '') +
-      (a.island ? 'Island affiliation · ' + a.affiliation.id + '. ' : 'Historical Basemaps · ') +
+      (a.island
+        ? (a.estimated ? 'Estimated island affiliation · ' : 'Island affiliation · ') +
+          a.affiliation.id +
+          '. '
+        : 'Historical Basemaps · ') +
       (a.precision < 3
         ? 'Approximate extent. The colour fades where the boundary is uncertain.'
         : 'Generalized outline.') +
@@ -871,7 +875,7 @@ $('#search').onclick = () => {
         showArea(regions.find((a) => polityKey(a.name) === 'Rome'))
       })
     if (q && 'nazi germany'.includes(q))
-      row('Nazi Germany', '1933 CE', () => {
+      row('Nazi Germany', '1933', () => {
         layers.borders = true
         switchTo('human')
         lon = 12

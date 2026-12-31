@@ -1151,7 +1151,7 @@ const neighbourColors = {
   "Bosnia": "#a38fce",
   "Brushed Pottery culture": "#419768",
   "Budjari": "#7c665b",
-  "Burgandy": "#7c665b",
+  "Burgundy": "#7c665b",
   "Burgundians": "#369e96",
   "Cahitas": "#7c665b",
   "Castile": "#74a6cc",

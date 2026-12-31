@@ -18,7 +18,7 @@ for i, ring in enumerate(rings):
         continue
     island = Polygon([(int(x)/200-180, 90-int(y)/200)
                       for x, y in re.findall(r'(\d+),(\d+)', ring)]).buffer(0)
-    if .0001 < island.area < 2:
+    if 0 < island.area < 50:
         ids.append(i)
         islands.append(island)
 islands = np.asarray(islands)
@@ -67,24 +67,35 @@ aliases = {'United States of America':'United States', 'United Kingdom':'United 
            'Myanmar':'Burma', 'North Korea':"Korea, Democratic People's Republic of",
            'Trinidad and Tobago':'Trinidad', 'The Bahamas':'Bahamas', 'Hong Kong S.A.R.':'Hong Kong'}
 maps = json.loads((data/'boundaries.js').read_text().split('=',1)[1].strip().rstrip(';'))
-links = {}
+root = Path(sys.argv[2])
+sources = {str(r['year']): root/'history'/r['filename']
+           for r in json.loads((root/'years.json').read_text())['years']}
+links, conflicts, candidates, disputed = {}, {}, {}, {}
+
 for date, records in maps.items():
     year = int(date)
     names = {r[0] for r in records}
     polys, labels = [], []
-    for name, _, _, parts in records:
+    # Match before cartographic simplification removes small parts.
+    for feature in json.loads(sources[date].read_text())['features']:
+        name = (feature['properties'].get('NAME') or '').strip().replace('Burgandy','Burgundy')
+        if not name or not feature['geometry']:
+            continue
         if year == 1930 and name == 'White Russia':
             name = 'USSR'
-        for part in parts:
-            if not part or len(part[0])<3:
-                continue
-            polys.append(Polygon(part[0],[h for h in part[1:] if len(h)>=3]).buffer(0))
-            labels.append(name)
+        for part in s.get_parts(shape(feature['geometry'])):
+            if part.geom_type == 'Polygon' and not part.is_empty:
+                polys.append(part if part.is_valid else part.buffer(0))
+                labels.append(name)
     historical, scores = owners(polys, labels, .5)
+    conflicts[year] = {i for i, v in scores.items() if len(v)>1}
+    coast_index = s.STRtree(polys)
     # Build once per snapshot. Only infer a missing coastal islet when
     # modern coverage agrees with a unique nearby historical territory.
-    coastal = s.STRtree(polys) if 1878 <= year < 1994 else None
+    coastal = coast_index if 1878 <= year < 1994 else None
     for col, country in modern.items():
+        if areas[col] >= 2:
+            continue
         x,y = islands[col].representative_point().coords[0]
         label = aliases.get(country, country)
         parent = sovereigns[country]
@@ -146,13 +157,91 @@ for date, records in maps.items():
             continue
         # Never overwrite a distinct local polity or a divided island.
         allowed = {label, owner, country, 'United States of America' if owner=='United States' else owner}
-        if set(scores.get(col, {})) - allowed:
+        # A tiny encroachment from a generalized coast (e.g. Sylt)
+        # cannot establish a second owner on an otherwise empty ring.
+        if (set(scores.get(col, {})) - allowed and
+            (len(scores[col])>1 or sum(scores[col].values()) >= .025)):
             continue
         historical[col] = label if label==owner else label+'|'+owner
+    # Dated archipelago rules cover missing or unnamed source features.
+    # Split-year transitions are applied to both frames in islands.js.
+    for i,country in modern.items():
+        if i in conflicts[year]:
+            continue
+        x,y = islands[i].representative_point().coords[0]
+        if country=='France' and 8.4<x<9.6 and 41.3<y<43.1 and year>=1530:
+            historical[i]='Genoa' if year<=1715 else 'France'
+        elif country=='Spain' and 1<x<5 and 38<y<41 and year in (1492,1500):
+            historical[i]='Aragón'
+        elif country=='Greece' and 23<x<30 and 34<y<41 and 1715<=year<=1815:
+            historical[i]='Ottoman Empire'
+        elif country=='Greece' and 19<x<21.5 and 37<y<40 and year in (1715,1783):
+            historical[i]='Venice' if year==1715 else 'Venetia'
+        elif country=='Italy' and 8<x<9.9 and 38.8<y<41.35 and year==1715:
+            historical[i]='Sardinia'
+        elif country == 'Spain' and 1<x<5 and 38<y<41 and 1530<=year<1994:
+            historical[i] = 'United Kingdom' if year==1715 and x>3.75 else 'Spain'
+        elif country=='Italy' and 8<x<9.9 and 38.8<y<41.35 and 1720<=year<1861:
+            historical[i] = 'Kingdom of Sardinia'
+        elif country=='Malta' and 1530<year<1965 and year!=1800:
+            historical[i] = 'Malta|' + ('Order of St John' if year<1798 else 'United Kingdom')
+        elif country=='Croatia' and 14<x<17.3 and 42.9<y<45.2 and 1530<=year<=1815:
+            historical[i] = 'Austrian Empire' if year==1815 else ('Venetia' if year==1783 else 'Venice')
+        elif country=='Italy' and 11.8<x<15.4 and 36.6<y<39.0 and year in (1715,1783,1815):
+            historical[i] = 'Sicily' if year==1715 else 'Kingdom of the Two Sicilies'
+    # Use only direct evidence as seeds. A chain of guesses cannot
+    # propagate across a strait or through several missing centuries.
+    links[year] = historical
+    candidates[year] = {}
+    missing = [i for i in range(len(ids)) if i not in historical and i not in conflicts[year]
+               and areas[i] < .25 and year >= -1000]
+    disputed[year] = set()
+    if missing:
+        nearby = defaultdict(set)
+        left,right = coast_index.query(islands[missing], predicate='dwithin', distance=.35)
+        for a,b in zip(left,right):
+            nearby[missing[a]].add(labels[b])
+        for i, matches in nearby.items():
+            if len(matches)>1:
+                disputed[year].add(i)
+            elif len(matches)==1:
+                candidates[year][i] = next(iter(matches))
+
+years = sorted(links)
+left_group,right_group = tree.query(islands, predicate="dwithin", distance=.6)
+for k, year in enumerate(years):
+    assignments = dict(links[year])
+    if 0 < k < len(years)-1 and years[k+1]-years[k-1] <= 200:
+        before, after = links[years[k-1]], links[years[k+1]]
+        names = {r[0] for r in maps[str(year)]}
+        for i in before.keys() & after.keys():
+            if (i not in assignments and i not in conflicts[year] and before[i]==after[i]
+                and before[i].split('|')[-1] in names):
+                assignments[i] = before[i] + '|~'
+    # Nearby islands within the same modern group can supply a historical
+    # owner, but only if larger mapped islands agree and no coast conflicts.
+    if year >= -1000:
+        neighbours = defaultdict(set)
+        for i,j in zip(left_group,right_group):
+            if (i not in assignments and i not in conflicts[year] and j in links[year]
+                and areas[i] < min(.25, areas[j]) and i in modern and modern[i]==modern.get(j)):
+                neighbours[i].add(links[year][j])
+        for i, matches in neighbours.items():
+            if len(matches)==1 and i not in candidates[year] and i not in disputed[year]:
+                assignments[i] = next(iter(matches))+'|~'
+    for i, name in candidates[year].items():
+        assignments.setdefault(i, name+'|~')
     by_name = defaultdict(list)
-    for col, name in sorted(historical.items()):
+    for col,name in sorted(assignments.items()):
         by_name[name].append(ids[col])
-    links[date] = by_name
+    maps[str(year)] = by_name
+links = maps
 out = data/'islands.js'
 out.write_text('const islandLinks='+json.dumps(links,separators=(',',':'),ensure_ascii=False)+';\n')
-print(len(islands),len(modern),len(links),out.stat().st_size)
+# Report every snapshot so coverage regressions surface during rebuilds.
+print('year,linked,estimated,conflicting,unlinked')
+for year in years:
+    groups = links[str(year)]
+    linked = sum(map(len, groups.values()))
+    estimated = sum(len(v) for key,v in groups.items() if key.endswith('|~'))
+    print(year, linked, estimated, len(conflicts[year]), len(islands)-linked, sep=',')
