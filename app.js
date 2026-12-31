@@ -103,6 +103,44 @@ function format(v, m = mode) {
   return Math.abs(v).toLocaleString('en-US') + (v < 0 ? ' BCE' : '')
 }
 let selectedRecord = null
+// Keep the endpoints of each life when stops crowd together at broad scales.
+// Draw the full curve even if only part of its interval is visible.
+function drawLifeArches(g, lives, x, width, baseline, accent) {
+  g.save()
+  g.strokeStyle = g.fillStyle = accent
+  g.lineWidth = 1.15
+  for (const life of lives) {
+    if (life.layer !== 'people' || !life.stops) continue
+    const start = x(life.startTime)
+    const end = x(life.endTime ?? life.stops.at(-1).point.startTime)
+    if (start > width || end < 0) continue
+    const points = [start]
+    for (const { point } of life.stops) {
+      const px = x(point.startTime)
+      if (px - points.at(-1) >= 6 && end - px >= 6) points.push(px)
+    }
+    if (end > start) points.push(end)
+    g.globalAlpha = 0.55
+    g.beginPath()
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1],
+        b = points[i]
+      if (b < 0 || a > width) continue
+      const rise = Math.min(baseline - 2, (b - a) * 0.34)
+      g.moveTo(a, baseline)
+      g.quadraticCurveTo((a + b) / 2, baseline - 2 * rise, b, baseline)
+    }
+    g.stroke()
+    g.globalAlpha = 0.85
+    for (const px of points) {
+      if (px < 0 || px > width) continue
+      g.beginPath()
+      g.arc(px, baseline, px === start || px === end ? 2.2 : 1.5, 0, 2 * Math.PI)
+      g.fill()
+    }
+  }
+  g.restore()
+}
 function timeline() {
   step = config.steps[config.level]
   const w = ruler.clientWidth,
@@ -111,9 +149,13 @@ function timeline() {
   ruler.width = w * dpr
   ruler.height = h * dpr
   g.scale(dpr, dpr)
+  const accent = getComputedStyle(ruler).getPropertyValue('--accent').trim()
+  const lives = mode === 'human' && layers.people
+  const offset = lives ? Math.min(15, Math.max(8, h - 53)) : 0
   tick = Math.max(88, w / 12)
   const position = mode === 'deep' ? geoConvert(year) : year
   const x = (v) => w / 2 + ((v - position) * tick) / step
+  if (lives) drawLifeArches(g, features, x, w, offset + 3, accent)
   g.font = '12px sans-serif'
   g.textAlign = 'center'
   let count = mode === 'deep' ? 10 : step === 1 ? 1 : step % 10 ? 5 : 10
@@ -127,7 +169,7 @@ function timeline() {
         continue
       g.globalAlpha = a > config.end ? 0.42 : 1
       g.fillStyle = j ? '#516071' : '#a2adbd'
-      g.fillRect(x(a), 7, 1, j ? (j === 5 ? 17 : 10) : 25)
+      g.fillRect(x(a), 7 + offset, 1, j ? (j === 5 ? 17 : 10) : Math.min(25, h - 30 - offset))
     }
     if (
       v < (mode === 'deep' ? geoConvert(config.start) : config.start) ||
@@ -142,7 +184,7 @@ function timeline() {
     g.fillText(
       !v && mode === 'human' ? '1' : format(mode === 'deep' ? geoConvert(v, true) : v),
       x(!v && mode === 'human' ? 1 : v),
-      Math.min(54, h - 8),
+      Math.min(54 + offset, h - 6),
     )
   }
   g.globalAlpha = 1
@@ -151,16 +193,16 @@ function timeline() {
     for (const entry of chronicles.values())
       if (layers[entry.layer] && entry.significance >= eventThreshold(zoom, step))
         dates.add(entry.startTime)
-    g.fillStyle = '#edb874'
+    g.fillStyle = accent
     for (const date of dates) {
       if (x(date) < 0 || x(date) > w) continue
       g.beginPath()
-      g.arc(x(date), 4, 2.4, 0, Math.PI * 2)
+      g.arc(x(date), 4 + offset, 2.4, 0, Math.PI * 2)
       g.fill()
     }
   }
-  g.fillStyle = '#efc58a'
-  g.fillRect(w / 2 - 1, 2, 2, 35)
+  g.fillStyle = accent
+  g.fillRect(w / 2 - 1, 2, 2, Math.min(35 + offset, h - 20))
   g.beginPath()
   g.moveTo(w / 2 - 6, 0)
   g.lineTo(w / 2 + 6, 0)
@@ -754,7 +796,7 @@ $('#info').onclick = $('#source').onclick = () =>
 <h2>World Historic Atlas</h2>
 <p>Drag the globe to rotate. Scroll or pinch to zoom. Double-click to centre and zoom in. Drag or scroll the ruler to travel through time. Click the date to jump. In the Human Epoch, click or hold one, two or three chevrons to move 1, 10 or 100 years in either direction.</p>
 <p><b>Human Epoch</b> uses 53 <a href="https://github.com/aourednik/historical-basemaps" target="_blank">Historical Basemaps</a> by André Ourednik and contributors (GPL-3.0). Tints distinguish regions and cultures. Maps fade between source dates. Hatching indicates estimated military control on 1 January. Selected fronts are approximate. <a href="data/control-sources.md">Map sources</a>. Ukraine contains information from <a href="https://github.com/zhukovyuri/VIINA">VIINA</a>, made available under <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>.</p>
-<p>Search for Gallic Wars, American Civil War or WWI. Gold dots on the ruler mark event years. Zoom in and narrow the time scale to reveal more events. Significance is editorial, from 1 (individual) to 5 (global). Evidence labels distinguish recorded events, estimated areas and interpolated base maps. <a href="data/campaign-sources.md">Coverage notes</a>.</p>
+<p>Search for Gallic Wars, American Civil War or WWI. Blue dots mark event years. With People enabled, thin arcs connect the dated stops in each life. Zoom in and narrow the time scale to reveal more events. Significance is editorial, from 1 (individual) to 5 (global). Evidence labels distinguish recorded events, estimated areas and interpolated base maps. <a href="data/campaign-sources.md">Coverage notes</a>.</p>
 <p><b>Geological Time</b> uses years before present (BP) and millions of years ago (Ma). The last 100,000 years use an illustrative sea-level curve over modern Mapzen seabed depths. Ice outlines are schematic. <a href="data/terrain-credits.md">Terrain credits</a></p>
 <p>The older view shows present-day coastlines rotated at 10 million year intervals (Ma) using <a href="https://www.earthbyte.org/update-to-the-muller-et-al-2019-plate-reconstructions/" target="_blank">Müller et al. 2019</a> via GPlates, simplified under CC BY-SA 4.0. Ancient shorelines differed.</p>
 <p>Atlas · Natural Earth land, water and physical regions with Mapzen elevation bands. The Rivers layer shows modern courses of 100 rivers ranked by mapped length in <a href="https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-rivers-lake-centerlines/" target="_blank">Natural Earth</a>. Infrastructure shows modern <a href="https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-urban-areas/">Natural Earth urban areas</a> from 2002–03 for comparison at any date. Canals appear from their opening year. Optional satellite imagery · NASA Blue Marble, July 2004. Events, city dates and life routes are selected examples. Search with /.</p>`)

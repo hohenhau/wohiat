@@ -25,3 +25,40 @@ test('Burgundy is spelled consistently across the snapshots bracketing 1046', ()
     assert.ok(!names.includes('Burgandy'))
   }
 })
+test('life arches retain endpoints and never connect different people', () => {
+  const app = source('app')
+  const draw = vm.runInNewContext(
+    app.slice(app.indexOf('function drawLifeArches'), app.indexOf('function timeline()')) +
+      ';drawLifeArches',
+  )
+  const curves = []
+  let start
+  const g = {
+    save() {},
+    restore() {},
+    beginPath() {},
+    arc() {},
+    fill() {},
+    stroke() {},
+    moveTo(x) {
+      start = x
+    },
+    quadraticCurveTo(x, y, end) {
+      curves.push([start, end])
+    },
+  }
+  const life = (startTime, endTime, dates) => ({
+    layer: 'people',
+    startTime,
+    endTime,
+    stops: dates.map((t) => ({ point: { startTime: t } })),
+  })
+  draw(g, [life(-10, 30, [-10, 1, 2, 20]), life(50, 150, [50, 60])], (x) => x, 100, 18, '#91cef8')
+  assert.deepEqual(curves, [
+    [-10, 1],
+    [1, 20],
+    [20, 30],
+    [50, 60],
+    [60, 150],
+  ])
+})

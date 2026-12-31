@@ -4,6 +4,7 @@
 :root {
   color-scheme: dark;
   --gold: #eec58a;
+  --accent: #91cef8;
   --line: #ffffff22;
   --gap: clamp(16px, 2.4vw, 44px);
   --bottom: 155px;
@@ -196,10 +197,10 @@ aside {
   border-radius: 50%;
 }
 #layers [aria-pressed='true'] b {
-  background: #91cef8;
+  background: var(--accent);
 }
 #play {
-  background: var(--gold);
+  background: var(--accent);
   color: #18202a;
 }
 #layers [aria-pressed='true'] b:before {
@@ -271,7 +272,7 @@ footer {
   font:
     34px Georgia,
     serif;
-  color: var(--gold);
+  color: var(--accent);
   white-space: nowrap;
   gap: 7px;
 }
