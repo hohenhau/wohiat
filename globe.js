@@ -13,12 +13,14 @@ let mode = 'human',
 let layers = {
   terrain: true,
   rivers: true,
+  metro: false,
+  canals: false,
   satellite: false,
   borders: true,
   cities: true,
   events: true,
   wars: true,
-  people: false,
+  people: true,
   grid: false,
   ice: true,
   shelf: true,
@@ -278,64 +280,6 @@ function invert(x, y) {
 }
 const colors = { cities: '#ffdb93', events: '#ff896f', wars: '#ff8277', people: '#baadff' }
 let selectedLife = null
-// Project each link on the sphere and stop at the horizon.
-function lifeLine(points, color, dashed = false) {
-  ctx.save()
-  ctx.beginPath()
-  let pen = false,
-    prev
-  for (const [x, y] of points) {
-    const v = new THREE.Vector3().setFromSphericalCoords(1, (90 - y) * rad, x * rad)
-    const steps = prev ? Math.max(1, Math.ceil(prev.angleTo(v) / rad)) : 1
-    for (let j = 1; j <= steps; j++) {
-      const u = prev
-        ? prev
-            .clone()
-            .lerp(v, j / steps)
-            .normalize()
-        : v
-      const [a, b, z] = project([Math.atan2(u.x, u.z) / rad, Math.asin(clamp(u.y, -1, 1)) / rad])
-      if (z > 0) ctx[pen ? 'lineTo' : 'moveTo'](a, b)
-      pen = z > 0
-    }
-    prev = v
-  }
-  if (dashed) {
-    ctx.setLineDash([5, 6])
-    ctx.globalAlpha = 0.72
-  }
-  ctx.strokeStyle = '#17122899'
-  ctx.lineWidth = 4
-  ctx.stroke()
-  ctx.strokeStyle = color
-  ctx.lineWidth = 2
-  ctx.stroke()
-  ctx.restore()
-}
-function drawLife(f, color) {
-  const past = f.track ? f.track.filter((p) => p.startTime <= year).map((p) => p.position) : f.path(year)
-  lifeLine(past, color)
-  if (selectedLife !== f) return
-  lifeLine(
-    [
-      past.at(-1),
-      ...(f.track ?? f.coordinates).filter((p) => p.startTime > year).map((p) => p.position),
-    ],
-    color,
-    true,
-  )
-  for (const { point } of f.stops) {
-    const [x, y, z] = project(point.position)
-    if (z <= 0) continue
-    ctx.beginPath()
-    ctx.arc(x, y, 3.5, 0, Math.PI * 2)
-    ctx.fillStyle = point.startTime <= year ? color : '#202031'
-    ctx.strokeStyle = '#f0e9ff'
-    ctx.lineWidth = 1.3
-    ctx.fill()
-    ctx.stroke()
-  }
-}
 function draw() {
   if (!r) return
   r = Math.min((innerHeight - (innerWidth < 761 ? 260 : 291)) * 0.49, innerWidth * 0.45) * zoom
@@ -352,6 +296,7 @@ function draw() {
   uniforms.humanGrid.value = mode === 'human' && layers.grid
   uniforms.drop.value = mode === 'deep' && !ancient() && layers.shelf ? seaDrop(-year) : 0
   renderer.render(scene, camera)
+  drawInfrastructure()
   drawRivers()
   ctx.clearRect(0, 0, innerWidth, innerHeight)
   hits = []
@@ -384,10 +329,10 @@ function draw() {
       )
       .reverse()
       .sort((a, b) => (b.significance ?? 0) - (a.significance ?? 0))
+    for (const f of active) if (f.shape === 'route') drawLife(f, colors.people)
     for (let f of active) {
       let [x, y, z] = project(f.anchor(year)),
         color = colors[f.layer]
-      if (f.shape === 'route') drawLife(f, color)
       if (f.shape === 'area') {
         ctx.beginPath()
         let pen = false
@@ -423,6 +368,12 @@ function draw() {
       }
       hits.push({ x, y, f })
     }
+    if (layers.canals && layers.labels && zoom > 8)
+      for (const { name, opened, point } of canals) {
+        if (year < opened) continue
+        const [x, y, z] = project(point)
+        if (z > 0.2) label(name, x, y - 13, '600 12px sans-serif', '#b5e3ff')
+      }
     for (const area of regions
       .filter((a) => a.major && a.primary)
       .sort((a, b) => Number(b.name === 'Roman Empire') - Number(a.name === 'Roman Empire'))) {

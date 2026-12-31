@@ -51,6 +51,8 @@ const configs = {
       'events',
       'wars',
       'people',
+      'metro',
+      'canals',
       'labels',
       'grid',
       'satellite',
@@ -68,6 +70,8 @@ const configs = {
 }
 const titles = {
   satellite: ['Satellite', 'target', '#9db6d2'],
+  metro: ['Metro areas', 'cities', '#adb2bc'],
+  canals: ['Canals', 'river', '#47aaff'],
   rivers: ['Rivers', 'river', '#6abeff'],
   terrain: ['Terrain', 'mountain', '#94cba4'],
   borders: ['Borders', 'borders', '#ed967b'],
@@ -216,9 +220,16 @@ function renderLayers() {
     $('#layers').append(b)
   }
   for (let key of ancient() ? ['land', 'grid'] : config.list) {
+    if (key === 'metro' || key === 'labels') {
+      const h = document.createElement('h3')
+      h.textContent = key === 'metro' ? 'Infrastructure' : 'Display'
+      $('#layers').append(h)
+    }
     const b = document.createElement('button'),
       [title, symbol, color] = titles[key]
     b.innerHTML = '<i style="color:' + color + '">' + icon(symbol) + '</i>' + title + '<b></b>'
+    if (key === 'metro') b.insertAdjacentHTML('beforeend', '<small>2002–03 reference</small>')
+    if (key === 'canals') b.insertAdjacentHTML('beforeend', '<small>From opening year</small>')
     b.setAttribute('aria-pressed', layers[key])
     b.onclick = () => {
       layers[key] = !layers[key]
@@ -495,7 +506,9 @@ function refreshLife() {
       ? home.place + ' · home base ' + home.period.startTime + '–' + home.period.endTime + '. '
       : '') +
     (known
-      ? 'Hollow marker · last recorded stop, not confirmed whereabouts in ' + format(year) + '.'
+      ? 'Schematic links · dotted toward later stops. Hollow marker shows the last recorded location before ' +
+        format(year) +
+        '.'
       : f.note)
   const rows = detail.querySelectorAll('.life-stop')
   rows.forEach((b, i) => {
@@ -733,7 +746,7 @@ $('#info').onclick = $('#source').onclick = () =>
 <p>Search for Gallic Wars, American Civil War or WWI. Gold dots on the ruler mark event years. Zoom in and narrow the time scale to reveal more events. Significance is editorial, from 1 (individual) to 5 (global). Evidence labels distinguish recorded events, estimated areas and interpolated base maps. <a href="data/campaign-sources.md">Coverage notes</a>.</p>
 <p><b>Geological Time</b> uses years before present (BP) and millions of years ago (Ma). The last 100,000 years use an illustrative sea-level curve over modern Mapzen seabed depths. Ice outlines are schematic. <a href="data/terrain-credits.md">Terrain credits</a></p>
 <p>The older view shows present-day coastlines rotated at 10 million year intervals (Ma) using <a href="https://www.earthbyte.org/update-to-the-muller-et-al-2019-plate-reconstructions/" target="_blank">Müller et al. 2019</a> via GPlates, simplified under CC BY-SA 4.0. Ancient shorelines differed.</p>
-<p>Atlas · Natural Earth land, water and physical regions with Mapzen elevation bands. The Rivers layer shows modern courses of 100 rivers ranked by mapped length in <a href="https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-rivers-lake-centerlines/" target="_blank">Natural Earth</a>. Optional satellite imagery · NASA Blue Marble, July 2004. Events, city dates and life routes are selected examples. Search with /.</p>`)
+<p>Atlas · Natural Earth land, water and physical regions with Mapzen elevation bands. The Rivers layer shows modern courses of 100 rivers ranked by mapped length in <a href="https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-rivers-lake-centerlines/" target="_blank">Natural Earth</a>. Infrastructure shows modern <a href="https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-urban-areas/">Natural Earth urban areas</a> from 2002–03 for comparison at any date. Canals appear from their opening year. Optional satellite imagery · NASA Blue Marble, July 2004. Events, city dates and life routes are selected examples. Search with /.</p>`)
 $('#date').onclick = () => {
   const human = mode === 'human'
   modal(
@@ -782,6 +795,23 @@ $('#search').onclick = () => {
       }
       results.append(b)
     }
+    for (const canal of canals)
+      if (q && canal.name.toLowerCase().includes(q)) {
+        row(canal.name, format(canal.opened, 'human'), () => {
+          layers.canals = true
+          switchTo('human')
+          ;[lon, lat] = canal.point
+          zoom = canal.name === 'Erie Canal' ? 11 : canal.name === 'Corinth Canal' ? 100 : 30
+          change(Math.max(config.value, canal.opened))
+          inspect(
+            canal.name,
+            'Infrastructure · ' + canal.opened,
+            'Opened in ' +
+              canal.opened +
+              '. The blue line shows the approximate canal corridor. Temporary closures and rebuilds are omitted.',
+          )
+        })
+      }
     for (const item of matchingEvents(q)) {
       row(item.name, item.kind + ' · ' + format(item.startTime, 'human'), () => jumpRecord(item))
     }

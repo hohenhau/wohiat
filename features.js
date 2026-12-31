@@ -203,7 +203,7 @@ event(
 )
 // A residence is a relationship to a milestone, never a continuous position.
 // Other visits and journeys may occur while the residence is active.
-function person(kind, n, end, points, labels, residences = [], via = {}) {
+function person(kind, n, end, points, labels, residences = []) {
   const life = new Feature(
     'people',
     kind,
@@ -211,15 +211,10 @@ function person(kind, n, end, points, labels, residences = [], via = {}) {
     points[0][2],
     end,
     points,
-    'Lines link selected milestones. Dashed links lead to later stops.',
+    'Schematic journeys · solid to the current stop, dotted to later stops.',
     'route',
   )
   life.stops = life.coordinates.map((point, i) => ({ point, label: labels[i] }))
-  // Within-year waypoints describe a link without claiming a year-long stay.
-  life.track = life.stops.flatMap(({ point }) => [
-    ...(via[point.startTime] ?? []).map(([x, y]) => SpaceTimeCoordinate.from([x, y, point.startTime])),
-    point,
-  ])
   life.residences = residences.map(({ index, endTime, place }) => {
     const stop = life.stops[index]
     return { stop, place, period: new Temporal({ startTime: stop.point.startTime, endTime }) }
@@ -257,32 +252,6 @@ person(
     'Died at Down House',
   ],
   [{ index: 9, endTime: 1882, place: 'Down House' }],
-  {
-    1832: [
-      [-23.51, 14.92],
-      [-38.51, -12.97],
-    ],
-    1834: [
-      [-56.16, -34.9],
-      [-64.3, -42.5],
-      [-68, -55.2],
-      [-73.76, -41.87],
-    ],
-    1835: [[-77.15, -12.06]],
-    1836: [
-      [151.21, -33.87],
-      [147.33, -42.88],
-      [117.88, -35.03],
-      [96.83, -12.16],
-      [57.5, -20.16],
-      [18.42, -33.92],
-      [-5.72, -15.93],
-      [-14.42, -7.93],
-      [-38.51, -12.97],
-      [-34.88, -8.05],
-      [-27.22, 38.65],
-    ],
-  },
 )
 person(
   'Artist',

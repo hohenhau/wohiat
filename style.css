@@ -703,3 +703,34 @@ aside {
     top: 0;
   }
 }
+#infrastructure {
+  pointer-events: none;
+}
+#layers h3 {
+  font:
+    600 10px/1.3 system-ui,
+    sans-serif;
+  color: #c0cbda;
+  text-transform: uppercase;
+  letter-spacing: 1.4px;
+  padding-top: 10px;
+  margin: 5px 0;
+  border-top: 1px solid var(--line);
+}
+#layers button:has(small) {
+  position: relative;
+  padding-bottom: 12px;
+  height: 48px;
+}
+#layers button small {
+  position: absolute;
+  left: 32px;
+  bottom: 2px;
+  color: #b1bfce;
+  font-size: 11px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+#layers button:has(small) b {
+  margin-top: 12px;
+}
