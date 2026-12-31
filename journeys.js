@@ -240,7 +240,7 @@ const itineraries = {
 }
 // Sample a cubic Hermite spline in unwrapped longitude. Bounded tangents
 // keep a short port approach from overshooting after a long ocean passage.
-function smoothLeg(points) {
+function smoothLeg(points, minimumSteps = 16) {
   const p = []
   for (const [x, y] of points) {
     const prev = p.at(-1)
@@ -262,7 +262,7 @@ function smoothLeg(points) {
     }
     const u = tangent(before, b),
       v = tangent(a, after)
-    const steps = Math.max(16, Math.ceil(length * 5))
+    const steps = Math.max(minimumSteps, Math.ceil(length * 5))
     for (let j = 0; j < steps; j++) {
       const t = j / steps,
         k = 1 - t

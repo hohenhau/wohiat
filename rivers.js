@@ -33,7 +33,9 @@ function riverSpline(points) {
 }
 const riverLayer = document.querySelector('#rivers')
 const rivers = riverData.map(([name, km, lines]) => {
-  const segments = lines.map((line, i) => riverSegment('river/' + name + '/' + i, line))
+  const segments = lines.map((line, i) =>
+    riverSegment('river/' + name + '/' + i, line === rhineSource ? rhineCurve : line),
+  )
   const geometry = {
     type: 'MultiLineString',
     coordinates: segments.map((segment) => segment.coordinates.map((point) => point.position)),

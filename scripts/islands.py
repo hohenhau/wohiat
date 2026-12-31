@@ -48,6 +48,12 @@ for col, island in enumerate(islands):
     if col in modern or island.area > .01 or len(coverage.get(col, {})) > 1:
         continue
     near = admin_tree.query(island, predicate='dwithin', distance=.2)
+    # Resolve tiny islets omitted from admin polygons only when one
+    # coastline is close and every competing shore is materially farther.
+    if len(near) > 1 and not coverage.get(col):
+        distances = sorted((island.distance(admin[i]), i) for i in near)
+        if distances[0][0] < .05 and distances[1][0] > .1:
+            near = [distances[0][1]]
     if len(near) == 1:
         modern[col] = countries[near[0]]['properties']['ADMIN']
     # Niuatoputapu (GeoNames 4032413) and Cikobia (Getty TGN 1009437).
@@ -75,6 +81,9 @@ for date, records in maps.items():
             polys.append(Polygon(part[0],[h for h in part[1:] if len(h)>=3]).buffer(0))
             labels.append(name)
     historical, scores = owners(polys, labels, .5)
+    # Build once per snapshot. Only infer a missing coastal islet when
+    # modern coverage agrees with a unique nearby historical territory.
+    coastal = s.STRtree(polys) if 1878 <= year < 1994 else None
     for col, country in modern.items():
         x,y = islands[col].representative_point().coords[0]
         label = aliases.get(country, country)
@@ -116,6 +125,20 @@ for date, records in maps.items():
             owner='France'
         elif country in ('Samoa','Tonga','Indonesia','Philippines','Papua New Guinea','Solomon Islands','Vanuatu','Kiribati','Mauritius','Jamaica','Cuba') and year>=1960 and label in names:
             pass
+        elif (1878 <= year < 1994 and country in ('Netherlands', 'Germany', 'Denmark')
+              and (4.5 < x < 9 and 52.9 < y < 55.8 or 9 <= x < 14.2 and 54 < y < 58 and year >= 1920)):
+            # Preserve the Dutch/German split at the Ems. North Schleswig
+            # was German before 1920. Use the dated mainland palette.
+            if country == 'Germany' or (country == 'Denmark' and year < 1920 and y < 55.1):
+                owner = label = {1914: 'German Empire', 1945: 'Germany (UK)',
+                                 1960: 'West Germany'}.get(year, 'Germany')
+                if x > 11.1 and y < 54.45 or x > 12:
+                    owner = label = {1945: 'Germany (Soviet)', 1960: 'East Germany'}.get(year, 'Germany')
+        elif coastal is not None and col not in historical and islands[col].area < .05 and label in names:
+            nearby = coastal.query(islands[col], predicate='dwithin', distance=.25)
+            if {labels[i] for i in nearby} != {label}:
+                continue
+            owner = label
         elif year>=1994 and country!='Antarctica':
             if country=='Hong Kong S.A.R.' and year<1997:
                 owner='United Kingdom'

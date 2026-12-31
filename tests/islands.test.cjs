@@ -47,3 +47,15 @@ test('dated regions and colonies share a territory object and palette', () => {
     Territory.forRegion('United States', 2010),
   )
 })
+test('Frisian and Danish islands match the mainland on both sides of the 1950 fade', () => {
+  for (const [year, german] of [
+    [1945, 'Germany (UK)'],
+    [1960, 'West Germany'],
+    [2010, 'Germany'],
+  ]) {
+    for (const id of [925, 2622, 2623, 2624, 2625]) assert.equal(affiliation(year, id), 'Netherlands')
+    for (const id of [931, 1735, 1736, 1737, 1738, 1739, 1743, 1745, 2172, 2626, 2628, 3654])
+      assert.equal(affiliation(year, id), german)
+    for (const id of [932, 933, 1750, 2629]) assert.equal(affiliation(year, id), 'Denmark')
+  }
+})

@@ -183,7 +183,7 @@ function politicalGeometry(parts) {
 // into a dated Region is only necessary for model queries.
 const renderRows = new Map()
 function renderSnapshot(date) {
-  if (!renderRows.has(date)) renderRows.set(date, snapshotRows(date))
+  if (!renderRows.has(date)) renderRows.set(date, rhineRows(snapshotRows(date), date))
   return renderRows.get(date)
 }
 function regionPaths(records, date) {
