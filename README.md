@@ -164,3 +164,11 @@ Under **Layers → Infrastructure**, Metro areas is an optional grey 2002–03 r
 The reference maps at 1800 and 1815 miss intervening Napoleonic territorial changes. The Thirty Years’ War, Seven Years’ War, Crimean War, Franco-Prussian War, Korean War and Vietnam War also lack dedicated annual control series. A colour fade between base maps indicates interpolation.
 
 For the Napoleonic period, use the [Duchy of Warsaw](https://www.napoleon.org/en/history-of-the-two-empires/close-up/a-close-up-on-the-duchy-of-warsaw/) as a test case. Its creation in July 1807 belongs in the 1807 events, then in the January 1808 map. Record sovereignty separately from alliance and occupation. Check each sector against dated maps such as the [Fondation Napoléon 1812 map](https://www.napoleon.org/wp-content/uploads/2019/10/carte-de-leurope-en-1812-fondation-napoleon-2019-correction-2.pdf). Those sources are references only. [CShapes 2.0](https://icr.ethz.ch/data/cshapes/) begins in 1816 for Europe, 1886 globally. Its noncommercial share-alike terms require review before distributing derived data. No CShapes geometry is bundled.
+
+### Reading the globe and time scale
+
+The multiplier between the zoom buttons measures globe magnification relative to the default 1× view. In the Human Epoch, faded ticks and dates extend past the browser’s current calendar year for context. The slider, date input and playback stop at that year. The underlying data still has its own coverage dates.
+
+In detailed views, recent snapshots (1878 onward) and dense coastlines use a spatial index to identify the territories directly touching each uncovered strip. Wider coastal matching is restricted to recent maps. The renderer excludes disconnected islands and avoids filling broad interiors. During drag and at world scale the preview can still show small gaps. These repairs adjust the display and hit testing, without establishing historical claims.
+
+The 1994, 2000 and 2010 source files have identical unnamed mainland polygons covering Switzerland. Rebuild the supplemental row with `python3 scripts/modern.py /path/to/history` using the same Historical Basemaps files as the main import.

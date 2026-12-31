@@ -76,3 +76,20 @@ test('neighbours share the same quadratic arc in reverse and junctions stay fixe
   assert.equal(sharedBends([west, east], 5).size, 0)
   assert.equal(sharedBends([{ rings: [[pt(12, -5), b, pt(22, 5)]] }, west, east], 30).size, 0)
 })
+test('dense coasts snap to the physical shoreline without crossing water', () => {
+  const a = zone(10, 90)
+  const coast = rect(0, 100)
+  joinGaps([a], [coast, rect(102, 105)], 5, 12)
+  for (const x of [1, 9, 91, 99]) assert.equal(has(a, x), 1)
+  assert.equal(has(a, 103), 0)
+})
+test('neighbours share the coastal strip and leave broad interiors alone', () => {
+  const a = { rings: [rect(0, 50, 6, 40)], alpha: 1 }
+  const b = { rings: [rect(50, 100, 6, 40)], alpha: 1 }
+  joinGaps([a, b], [rect(0, 100)], 5, 12)
+  for (const x of [2, 15, 32, 63, 74, 96]) {
+    assert.equal(has(a, x, 2) + has(b, x, 2), 1)
+    assert.equal(has(a, x, 2), Number(x < 50))
+    assert.equal(has(a, x, 70) + has(b, x, 70), 0)
+  }
+})

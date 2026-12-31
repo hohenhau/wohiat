@@ -132,12 +132,9 @@ function projectAtlas() {
   const lakes = projectRings(motionGeometry(physicalData.lakes))
   shorePath = ringPath(shore)
   lakePath = ringPath(lakes)
-  // Avoid expensive offsets for wide views and dense archipelagos.
-  if (!navigating && joinLimit >= 5) {
-    const count = (rings) => rings.reduce((sum, ring) => sum + ring.length, 0)
-    // Only the working copy for gap detection can drop subpixel detail.
-    const working = count(shore) > 5000 ? ClipperLib.Clipper.CleanPolygons(shore, units * 0.65) : shore
-    if (count(working) <= 5000) dryLand = combine(working, lakes, 'Difference', true)
+  if (!navigating && joinLimit >= 4) {
+    const working = ClipperLib.Clipper.CleanPolygons(shore, units * 0.12)
+    dryLand = combine(working, lakes, 'Difference', true)
   }
   paintPhysical()
 }
@@ -218,7 +215,11 @@ function regionPaths(records, date) {
     entries.forEach((entry, i) => (entry.path = cached[i]))
     return entries
   }
-  if (dryLand) joinGaps(entries, dryLand, joinLimit)
+  if (dryLand) {
+    const dense = joinLimit < 5 || dryLand.reduce((n, r) => n + r.length, 0) > 5000
+    const coastLimit = date >= 1878 ? joinLimit * 2.35 : dense ? joinLimit : 0
+    joinGaps(entries, dryLand, joinLimit, coastLimit)
+  }
   const bends = !navigating && joinLimit >= 2 ? sharedBends(entries, (r * Math.PI) / 180) : null
   for (const entry of entries) {
     entry.path = ringPath(entry.rings, entry.culture ? null : bends)

@@ -195,7 +195,9 @@ aside {
   background: #d6dbe2;
   border-radius: 50%;
 }
-#layers [aria-pressed='true'] b,
+#layers [aria-pressed='true'] b {
+  background: #91cef8;
+}
 #play {
   background: var(--gold);
   color: #18202a;
@@ -217,7 +219,6 @@ aside.folded #layers {
   display: grid;
 }
 #plus {
-  border-bottom: 1px solid var(--line);
   border-radius: 12px 12px 0 0;
 }
 #meta {
@@ -733,4 +734,22 @@ aside {
 }
 #layers button:has(small) b {
   margin-top: 12px;
+}
+
+#zoomLevel {
+  display: block;
+  text-align: center;
+  padding: 5px 0;
+  font:
+    600 11px/1.2 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #bfe3ff;
+  border-block: 1px solid var(--line);
+}
+#controls .panel {
+  min-width: 44px;
+}
+#controls .panel button {
+  width: 100%;
 }

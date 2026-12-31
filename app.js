@@ -38,7 +38,7 @@ document.querySelectorAll('button[title]').forEach((b) => b.setAttribute('aria-l
 const configs = {
   human: {
     start: -10000,
-    end: 2026,
+    end: new Date().getFullYear(),
     value: 100,
     steps: [1, 5, 10, 25, 50, 100, 200, 500, 1000, 2000],
     level: 5,
@@ -120,18 +120,24 @@ function timeline() {
   for (let v = Math.floor((position - (w * step) / tick / 2) / step) * step; x(v) < w; v += step) {
     for (let j = 0; j < count; j++) {
       let a = v + (j * step) / count
-      if (a < (mode === 'deep' ? geoConvert(config.start) : config.start) || a > config.end) continue
+      if (
+        a < (mode === 'deep' ? geoConvert(config.start) : config.start) ||
+        (mode === 'deep' && a > config.end)
+      )
+        continue
+      g.globalAlpha = a > config.end ? 0.42 : 1
       g.fillStyle = j ? '#516071' : '#a2adbd'
       g.fillRect(x(a), 7, 1, j ? (j === 5 ? 17 : 10) : 25)
     }
     if (
       v < (mode === 'deep' ? geoConvert(config.start) : config.start) ||
-      v > config.end ||
+      (mode === 'deep' && v > config.end) ||
       x(v) < 36 ||
       x(v) > w - 36 ||
       (!v && mode === 'human' && step === 1)
     )
       continue
+    g.globalAlpha = v > config.end ? 0.42 : 1
     g.fillStyle = '#bdc7d5'
     g.fillText(
       !v && mode === 'human' ? '1 CE' : format(mode === 'deep' ? geoConvert(v, true) : v),
@@ -139,6 +145,7 @@ function timeline() {
       Math.min(54, h - 8),
     )
   }
+  g.globalAlpha = 1
   if (mode === 'human') {
     const dates = new Set()
     for (const entry of chronicles.values())
@@ -752,12 +759,12 @@ $('#date').onclick = () => {
   modal(
     '<h2>Go to date</h2><form><p>' +
       (human
-        ? 'Enter a year from −10000 to 2026. Use negative years for BCE.'
+        ? 'Enter a year from −10000 to ' + config.end + '. Use negative years for BCE.'
         : 'Years before present, 0 to 250,000,000. Above 100,000 BP the map snaps to the closest available frame.') +
       '</p><input required aria-label="Year" type="number" min="' +
       (human ? config.start : 0) +
       '" max="' +
-      (human ? 2026 : -config.start) +
+      (human ? config.end : -config.start) +
       '" step="' +
       (human ? 1 : 10) +
       '" value="' +

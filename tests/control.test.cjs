@@ -21,6 +21,7 @@ const {
     'morph',
     'data/boundaries',
     'data/central',
+    'data/modern',
     'data/ukraine',
     'data/fronts',
     'data/affiliations',
@@ -182,4 +183,12 @@ test('changes invalidate cached years and reject conflicting previous owners', (
   db.set('s', 1915, 'west', 'B', 'C', shape)
   assert.equal(db.at(1915)[0].power, 'C')
   assert.equal(db.at(1914)[0].power, 'B')
+})
+
+test('late maps restore the unnamed Swiss mainland once', () => {
+  for (const y of [1994, 2000, 2010]) {
+    const owners = snapshotAt(y).filter(([, , , parts]) => at(parts, 8.35, 46.84))
+    assert.equal(owners.length, 1)
+    assert.equal(owners[0][0], 'Switzerland')
+  }
 })

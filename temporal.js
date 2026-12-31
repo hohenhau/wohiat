@@ -221,6 +221,12 @@ class Region extends Temporal {
 // mainland and island records together, with one label and pick target.
 function snapshotRows(time) {
   const rows = boundaries[time]
+  if (
+    [1994, 2000, 2010].includes(time) &&
+    typeof swissMainland !== 'undefined' &&
+    !rows.some((row) => row[0] === 'Switzerland')
+  )
+    return [...rows, swissMainland]
   if (time === 1815 && typeof central1815 !== 'undefined') {
     const replaced = new Set(central1815.map((row) => row[0]))
     return [...rows.filter((row) => !replaced.has(row[0])), ...central1815]

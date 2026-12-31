@@ -282,6 +282,8 @@ const colors = { cities: '#ffdb93', events: '#ff896f', wars: '#ff8277', people: 
 let selectedLife = null
 function draw() {
   if (!r) return
+  const level = Number(zoom.toFixed(1)) + '×'
+  if ($('#zoomLevel').value !== level) $('#zoomLevel').value = level
   r = Math.min((innerHeight - (innerWidth < 761 ? 260 : 291)) * 0.49, innerWidth * 0.45) * zoom
   r = Math.max(95 * zoom, r)
   projectAtlas()
