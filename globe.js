@@ -377,7 +377,13 @@ function draw() {
     return true
   }
   if (mode === 'human') {
-    let active = features.filter((f) => layers[f.layer] && f.visible(year)).reverse()
+    const threshold = eventThreshold(zoom, config.steps[config.level])
+    let active = features
+      .filter(
+        (f) => layers[f.layer] && f.visible(year) && (!f.significance || f.significance >= threshold),
+      )
+      .reverse()
+      .sort((a, b) => (b.significance ?? 0) - (a.significance ?? 0))
     for (let f of active) {
       let [x, y, z] = project(f.anchor(year)),
         color = colors[f.layer]

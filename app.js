@@ -98,6 +98,7 @@ function format(v, m = mode) {
         : Math.abs(Math.round(v)).toLocaleString('en-US') + ' BP'
   return Math.abs(v).toLocaleString('en-US') + (v < 0 ? ' BCE' : ' CE')
 }
+let selectedRecord = null
 function timeline() {
   step = config.steps[config.level]
   const w = ruler.clientWidth,
@@ -133,6 +134,19 @@ function timeline() {
       x(!v && mode === 'human' ? 1 : v),
       Math.min(54, h - 8),
     )
+  }
+  if (mode === 'human') {
+    const dates = new Set()
+    for (const entry of chronicles.values())
+      if (layers[entry.layer] && entry.significance >= eventThreshold(zoom, step))
+        dates.add(entry.startTime)
+    g.fillStyle = '#edb874'
+    for (const date of dates) {
+      if (x(date) < 0 || x(date) > w) continue
+      g.beginPath()
+      g.arc(x(date), 4, 2.4, 0, Math.PI * 2)
+      g.fill()
+    }
   }
   g.fillStyle = '#efc58a'
   g.fillRect(w / 2 - 1, 2, 2, 35)
@@ -175,7 +189,10 @@ function change(v, animate = false) {
     renderLayers()
   }
   if (selectedLife && selectedLife.visible(year)) refreshLife()
-  else closeDetails()
+  else if (selectedRecord && mode === 'human' && conflictOf(selectedRecord).visible(year)) {
+    if (!selectedRecord.visible(year)) selectedRecord = conflictOf(selectedRecord)
+    renderRecord(selectedRecord)
+  } else closeDetails()
   draw()
   timeline()
 }
@@ -265,11 +282,15 @@ function settleCamera() {
   cameraFrame = 0
   navigating = false
   draw()
+  timeline()
 }
 function magnify(factor, continuous = false) {
   zoom = clamp(zoom * factor, 0.6, 100)
   if (continuous) previewCamera()
-  else draw()
+  else {
+    draw()
+    timeline()
+  }
 }
 $('#plus').onclick = () => magnify(1.45)
 $('#minus').onclick = () => magnify(1 / 1.45)
@@ -278,6 +299,7 @@ $('#full').onclick = () =>
 function scaleBy(dir) {
   config.level = clamp(config.level + dir, 0, config.steps.length - 1)
   timeline()
+  draw()
 }
 $('#less').onclick = () => scaleBy(1)
 $('#more').onclick = () => scaleBy(-1)
@@ -444,11 +466,14 @@ canvas.onpointermove = (e) => {
 function closeDetails() {
   const redraw = !!selectedLife
   selectedLife = null
+  selectedRecord = null
   detail.hidden = true
   if (redraw) draw()
 }
-function inspect(title, kind, note) {
-  stop()
+function inspect(title, kind, note, keepPlaying = false) {
+  if (!keepPlaying) stop()
+  selectedRecord = null
+  detail.scrollTop = 0
   detail.hidden = false
   detail.innerHTML =
     '<button aria-label="Close details"><i>' + icon('x') + '</i></button><small></small><h2></h2><p></p>'
@@ -481,7 +506,130 @@ function refreshLife() {
   const list = current.parentElement
   list.scrollTop = current.offsetTop - list.clientHeight / 2 + current.offsetHeight / 2
 }
+function recordButton(parent, title, action, current = false) {
+  const b = document.createElement('button')
+  b.textContent = title
+  b.onclick = action
+  if (current) b.setAttribute('aria-current', 'date')
+  parent.append(b)
+  return b
+}
+function jumpRecord(item, date = item.startTime) {
+  stop()
+  closeDetails()
+  layers.borders = layers.wars = layers[item.layer] = true
+  configs.human.level = 0
+  if (mode !== 'human') switchTo('human')
+  else renderLayers()
+  ;[lon, lat] = item.focus
+  zoom =
+    item.id === 'ww1'
+      ? 3.1
+      : item.id === 'civil'
+        ? 4.4
+        : item.id === 'gaul'
+          ? 7
+          : item.kind === 'Theatre'
+            ? 5
+            : item.kind === 'Campaign'
+              ? 7
+              : 12
+  change(date)
+  renderRecord(item)
+}
+function renderRecord(item) {
+  const root = conflictOf(item)
+  const range =
+    item.when ??
+    format(item.startTime) + (item.endTime === item.startTime ? '' : ' – ' + format(item.endTime))
+  inspect(item.name, item.kind + ' · ' + range, item.note, true)
+  selectedRecord = item
+  const panel = document.createElement('div')
+  panel.className = 'chronicle'
+  detail.append(panel)
+  if (item.parentId) {
+    const parent = chronicles.get(item.parentId)
+    recordButton(panel, '↑ ' + parent.name, () => jumpRecord(parent, year))
+  }
+  const meta = document.createElement('p')
+  meta.textContent =
+    item.coverage +
+    ' · ' +
+    item.temporalPrecision +
+    ' precision · significance ' +
+    item.significance +
+    '/5'
+  const coverage = document.createElement('p')
+  coverage.className = 'coverage-note'
+  const local = ledger.at(year).filter((area) => conflictOf(chronicles.get(area.eventId)) === root)
+  const hasControl = local.some((a) => a.occupied)
+  coverage.textContent = !layers.borders
+    ? 'Control layer hidden'
+    : root.id === 'gaul'
+      ? 'Approximate sectors · 1 January'
+      : item.id === 'africa' || item.parentId === 'africa'
+        ? 'Control unknown · event locations only'
+        : root.id === 'civil' && year === 1861
+          ? 'Secession · 1 January'
+          : hasControl
+            ? 'Selected fronts · estimated on 1 January'
+            : 'Reference map · 1 January'
+  panel.append(coverage)
+  panel.append(meta)
+  const years = document.createElement('div')
+  years.className = 'year-strip'
+  panel.append(years)
+  for (let y = root.startTime; y <= root.endTime; y++) {
+    const button = recordButton(
+      years,
+      String(Math.abs(y)),
+      () => {
+        stop()
+        selectedRecord = root
+        change(y, true)
+      },
+      year === y,
+    )
+    button.setAttribute('aria-label', format(y))
+  }
+  const items = [...chronicles.values()].filter(
+    (e) => conflictOf(e) === root && e.visible(year) && e !== item && e !== root && e.kind !== 'Theatre',
+  )
+  const links = new Set([
+    ...items.filter((e) => item === root || item.children.includes(e.id)).map((e) => e.id),
+    ...item.children,
+    ...item.consequences,
+  ])
+  if (links.size) {
+    const heading = document.createElement('strong')
+    heading.textContent = 'Explore · ' + format(year)
+    panel.append(heading)
+    for (const id of links) {
+      const child = chronicles.get(id)
+      const b = recordButton(panel, child.name, () =>
+        jumpRecord(child, child.visible(year) ? year : child.startTime),
+      )
+      const tag = document.createElement('span')
+      tag.textContent = child.visible(year) ? child.kind : format(child.startTime)
+      b.append(tag)
+    }
+  }
+  const parties = document.createElement('p')
+  parties.textContent = item.participants.join(' · ')
+  panel.append(parties)
+  for (const key of item.sources) {
+    const link = document.createElement('a')
+    ;[link.textContent, link.href] = evidence[key]
+    link.target = '_blank'
+    link.rel = 'noopener'
+    panel.append(link)
+  }
+}
 function showFeature(f) {
+  if (f.id && chronicles.has(f.id)) {
+    stop()
+    return renderRecord(f)
+  }
   const range =
     format(f.startTime) +
     (f.endTime === null ? ' – ongoing' : f.endTime !== f.startTime ? ' – ' + format(f.endTime) : '')
@@ -509,6 +657,17 @@ function showFeature(f) {
 }
 function showArea(a) {
   if (!a) return
+  if (a.eventId) {
+    const item = chronicles.get(a.eventId)
+    inspect(a.displayName, '1 Jan ' + format(a.date) + ' · ' + a.coverage, a.note)
+    const nav = document.createElement('div')
+    nav.className = 'chronicle'
+    detail.append(nav)
+    recordButton(nav, 'Explore ' + item.name, () =>
+      jumpRecord(item, item.visible(year) ? year : item.startTime),
+    )
+    return
+  }
   if (a.note)
     return inspect(
       a.displayName,
@@ -571,6 +730,7 @@ $('#info').onclick = $('#source').onclick = () =>
 <h2>World Historic Atlas</h2>
 <p>Drag the globe to rotate. Scroll or pinch to zoom. Double-click to centre and zoom in. Drag or scroll the ruler to travel through time. Click the date to jump. In the Human Epoch, click or hold one, two or three chevrons to move 1, 10 or 100 years in either direction.</p>
 <p><b>Human Epoch</b> uses 53 <a href="https://github.com/aourednik/historical-basemaps" target="_blank">Historical Basemaps</a> by André Ourednik and contributors (GPL-3.0). Tints distinguish regions and cultures. Maps fade between source dates. Hatching indicates estimated military control on 1 January. Selected fronts are approximate. <a href="data/control-sources.md">Map sources</a>. Ukraine contains information from <a href="https://github.com/zhukovyuri/VIINA">VIINA</a>, made available under <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>.</p>
+<p>Search for Gallic Wars, American Civil War or WWI. Gold dots on the ruler mark event years. Zoom in and narrow the time scale to reveal more events. Significance is editorial, from 1 (individual) to 5 (global). Evidence labels distinguish recorded events, estimated areas and interpolated base maps. <a href="data/campaign-sources.md">Coverage notes</a>.</p>
 <p><b>Geological Time</b> uses years before present (BP) and millions of years ago (Ma). The last 100,000 years use an illustrative sea-level curve over modern Mapzen seabed depths. Ice outlines are schematic. <a href="data/terrain-credits.md">Terrain credits</a></p>
 <p>The older view shows present-day coastlines rotated at 10 million year intervals (Ma) using <a href="https://www.earthbyte.org/update-to-the-muller-et-al-2019-plate-reconstructions/" target="_blank">Müller et al. 2019</a> via GPlates, simplified under CC BY-SA 4.0. Ancient shorelines differed.</p>
 <p>Atlas · Natural Earth land, water and physical regions with Mapzen elevation bands. The Rivers layer shows modern courses of 100 rivers ranked by mapped length in <a href="https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-rivers-lake-centerlines/" target="_blank">Natural Earth</a>. Optional satellite imagery · NASA Blue Marble, July 2004. Events, city dates and life routes are selected examples. Search with /.</p>`)
@@ -622,17 +782,22 @@ $('#search').onclick = () => {
       }
       results.append(b)
     }
-    const matches = features.filter((f) =>
-      q
-        ? f.name.toLowerCase().includes(q)
-        : [
-            'Battle of the Somme',
-            'Charles Darwin',
-            'Atomic bombing of Hiroshima',
-            'Assassination of Franz Ferdinand',
-            'Rome',
-          ].includes(f.name),
-    )
+    for (const item of matchingEvents(q)) {
+      row(item.name, item.kind + ' · ' + format(item.startTime, 'human'), () => jumpRecord(item))
+    }
+    const matches = features
+      .filter((f) => !f.id || !chronicles.has(f.id))
+      .filter((f) =>
+        q
+          ? f.name.toLowerCase().includes(q)
+          : [
+              'Battle of the Somme',
+              'Charles Darwin',
+              'Atomic bombing of Hiroshima',
+              'Assassination of Franz Ferdinand',
+              'Rome',
+            ].includes(f.name),
+      )
     for (let f of matches) {
       const t =
         f.shape === 'route'
@@ -679,9 +844,6 @@ $('#search').onclick = () => {
         showArea(regions.find((a) => a.name === 'Germany'))
       })
     for (const [name, date, x, y, id] of [
-      ['American Civil War · secession', 1861, -87, 35, 'civil1861'],
-      ['American Civil War · Confederate States', 1862, -87, 35, 'civil1862'],
-      ['American Civil War · Mississippi divided', 1864, -87, 35, 'civil1864'],
       ['Vichy France', 1941, 3.43, 46.13, 'southFrance'],
       ['Fascist Italy', 1923, 12, 43, null],
       ['Occupied Poland', 1940, 21, 52, 'polandWest'],
@@ -693,7 +855,7 @@ $('#search').onclick = () => {
           switchTo('human')
           lon = x
           lat = y
-          zoom = id?.startsWith('civil') ? 5 : 7
+          zoom = 7
           change(date)
           showArea(id ? controlHits.find((a) => a.id === id) : regions.find((a) => a.name === 'Italy'))
         })

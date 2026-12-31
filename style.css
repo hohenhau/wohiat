@@ -617,3 +617,89 @@ aside {
   max-height: calc(100dvh - var(--bottom) - 172px);
   overflow-y: auto;
 }
+#detail:has(.chronicle) {
+  width: min(328px, 88vw);
+  max-height: calc(100dvh - var(--bottom) - 168px);
+  padding: 18px;
+  font-size: 13px;
+  overscroll-behavior: contain;
+}
+#detail:has(.chronicle) h2 {
+  font-size: 23px;
+  margin-bottom: 8px;
+}
+#detail:has(.chronicle) p {
+  margin: 8px 0;
+}
+.chronicle {
+  font-size: 12px;
+}
+.chronicle strong {
+  display: block;
+  color: var(--gold);
+  margin: 12px 0 6px;
+}
+.chronicle button {
+  font: inherit;
+  height: auto;
+  min-height: 32px;
+  border-radius: 6px;
+  padding: 5px;
+}
+.chronicle > button {
+  width: 100%;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  border-top: 1px solid var(--line);
+}
+.chronicle span {
+  color: #b6c8d8;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.year-strip {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: #0b1524;
+}
+.year-strip button {
+  flex: 1;
+  padding: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.year-strip [aria-current] {
+  background: var(--gold);
+  color: #141d2a;
+}
+@media (max-width: 760px) {
+  #detail:has(.chronicle) {
+    top: 110px;
+    max-height: max(110px, min(30dvh, 50dvh - 138px));
+    padding: 12px;
+  }
+}
+
+.chronicle .coverage-note {
+  color: var(--gold);
+}
+
+@media (max-width: 760px) {
+  body:has(#detail:not([hidden]) .chronicle) aside {
+    visibility: hidden;
+  }
+  #detail:has(.chronicle) {
+    right: 50%;
+    transform: translateX(50%);
+    width: calc(100vw - 24px);
+  }
+  #detail:has(.chronicle) h2 {
+    font-size: 20px;
+  }
+  .year-strip {
+    position: sticky;
+    top: 0;
+  }
+}

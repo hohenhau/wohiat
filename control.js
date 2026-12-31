@@ -3,6 +3,9 @@ function controlYear(v) {
   return Math.round(v)
 }
 function controlCaption(y) {
+  if (y >= -58 && y <= -50) return 'Gaul · 1 Jan ' + format(y) + ' · estimated extent'
+  if (y === 1914) return '1 Jan 1914 · pre-war borders'
+  if (y === 1919) return 'Postwar reference · 1920 map'
   if (y >= 1861 && y <= 1866)
     return (
       'American Civil War · 1 Jan ' +
@@ -16,7 +19,7 @@ function controlCaption(y) {
   return ''
 }
 function controlAreas(y) {
-  const result = []
+  const result = [...ledger.at(y)]
   function zone(id, name, power, point, note, occupied = true, parts = fronts[id]) {
     result.push({
       id,
@@ -31,36 +34,8 @@ function controlAreas(y) {
       alpha: 1,
     })
   }
-  if (y >= 1861 && y <= 1865) {
-    const notes = {
-      1861: 'South Carolina had seceded in December 1860. The Confederacy had yet to form and Fort Sumter remained under federal control.',
-      1862: 'Eleven states had seceded. Union forces held much of northwestern Virginia and a few coastal positions.',
-      1863: 'Union forces had taken Nashville, Memphis and New Orleans. Vicksburg remained in Confederate hands.',
-      1864: 'The fall of Vicksburg and Port Hudson gave the Union control of the Mississippi, splitting Confederate territory.',
-      1865: 'Union forces had taken Savannah and repelled the Confederate advance on Nashville. The main Confederate armies surrendered that spring.',
-    }
-    const name = y === 1861 ? 'South Carolina' : 'Confederate States'
-    zone(
-      'civil' + y,
-      name,
-      name,
-      y === 1861 ? [-80.9, 34] : [-84.4, 32.7],
-      notes[y] +
-        ' The shaded extent is schematic. Border-state campaigns and small garrisons are omitted.',
-      y !== 1861,
-      civilWar[y],
-    )
-  }
   const germany = 'Germany',
     ussr = 'USSR'
-  if (y >= 1915 && y <= 1918)
-    zone(
-      'west' + y,
-      'German occupation',
-      'German Empire',
-      null,
-      'Approximate Western Front in France, Belgium and Luxembourg.',
-    )
   if (y >= 1940 && y <= 1945) {
     const polish = 'Poland remained a state under occupation, with a government in exile.'
     if (y <= 1941) {
@@ -218,7 +193,7 @@ function renderControl(c, v) {
         ),
       )
     const path = controlPaths.get(id)
-    const color = Territory.forRegion(power, date).colorAt(date)
+    const color = area.tint ?? Territory.forRegion(power, date).colorAt(date)
     if (date === y) controlHits.push({ ...area, path, color })
     c.save()
     c.clip(path, 'evenodd')
@@ -242,6 +217,8 @@ function renderControl(c, v) {
       c.stroke()
     }
     c.restore()
+    // Avoid giving illustrative sectors the appearance of surveyed borders.
+    if (area.eventId && conflictOf(chronicles.get(area.eventId)).id === 'gaul') continue
     c.globalAlpha = 0.85 * weight
     c.strokeStyle = mixColor(color, '#172335', 0.53)
     c.lineWidth = 1.15

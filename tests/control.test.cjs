@@ -2,24 +2,39 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs'),
   vm = require('node:vm')
-const { controlAreas, transitionPlan, containsPoint, appearance, snapshotAt, mapColor } =
-  vm.runInNewContext(
-    [
-      'temporal',
-      'morph',
-      'data/boundaries',
-      'data/central',
-      'data/ukraine',
-      'data/fronts',
-      'data/affiliations',
-      'data/neighbours',
-      'data/civil-war',
-      'control',
-    ]
-      .map((n) => fs.readFileSync(__dirname + '/../' + n + '.js', 'utf8'))
-      .join('\n') +
-      ';const years=Object.keys(boundaries).map(Number).sort((a,b)=>a-b);({controlAreas,transitionPlan,containsPoint,appearance,snapshotAt,mapColor})',
-  )
+const {
+  controlAreas,
+  transitionPlan,
+  containsPoint,
+  appearance,
+  snapshotAt,
+  mapColor,
+  chronicles,
+  ledger,
+  ControlLedger,
+  eventThreshold,
+  matchingEvents,
+  evidence,
+} = vm.runInNewContext(
+  [
+    'temporal',
+    'morph',
+    'data/boundaries',
+    'data/central',
+    'data/ukraine',
+    'data/fronts',
+    'data/affiliations',
+    'data/neighbours',
+    'data/civil-war',
+    'features',
+    'data/sectors',
+    'campaigns',
+    'control',
+  ]
+    .map((n) => fs.readFileSync(__dirname + '/../' + n + '.js', 'utf8'))
+    .join('\n') +
+    ';const years=Object.keys(boundaries).map(Number).sort((a,b)=>a-b);({controlAreas,transitionPlan,containsPoint,appearance,snapshotAt,mapColor,chronicles,ledger,ControlLedger,eventThreshold,matchingEvents,evidence})',
+)
 function at(parts, x, y) {
   return parts.some((rings) => rings.filter((ring) => containsPoint(ring, x, y)).length % 2)
 }
@@ -109,4 +124,62 @@ test('Japan contrasts with Soviet territory across names and affiliations', () =
     }
   }
   assert.equal(mapColor('USSR', 1935, 1930), mapColor('Far Eastern SSR', 1935, 1930))
+})
+test('campaigns have sourced, dated parent links and independent significance', () => {
+  for (const item of chronicles.values()) {
+    if (item.parentId) {
+      const parent = chronicles.get(item.parentId)
+      assert.ok(parent.children.includes(item.id))
+      assert.ok(parent.visible(item.startTime) && parent.visible(item.endTime))
+    }
+    for (const id of item.consequences) assert.ok(chronicles.has(id))
+    assert.ok(item.sources.every((key) => evidence[key][1].startsWith('https://')))
+    assert.ok(item.participants.length)
+    assert.ok(['year', 'month', 'day'].includes(item.temporalPrecision))
+  }
+  assert.equal(matchingEvents('wwi')[0].id, 'ww1')
+  assert.equal(matchingEvents('caesar')[0].id, 'gaul')
+  assert.equal(chronicles.get('sarajevo').significance, 5)
+  assert.equal(chronicles.get('sarajevo').spatialExtent, 'point')
+  assert.equal(chronicles.get('alesia').spatialExtent, 'area')
+  assert.equal(chronicles.get('surrender').parentId, 'alesia')
+  assert.ok(eventThreshold(1, 100) > eventThreshold(1, 1))
+  assert.ok(eventThreshold(1, 1) > eventThreshold(12, 1))
+})
+test('Gallic campaign events precede January changes, without British annexation', () => {
+  for (let date = -58; date <= -50; date++) {
+    assert.ok(chronicles.get('g' + -date).visible(date))
+    assert.equal(power(date, 1.37, 51.15), undefined)
+  }
+  assert.equal(power(-58, 6, 47.5), 'Eastern Gaul')
+  assert.equal(power(-57, 6, 47.5), 'Roman Republic')
+  assert.equal(power(-57, 3.3, 50.2), 'Belgae')
+  assert.equal(power(-56, 3.3, 50.2), 'Roman Republic')
+  assert.equal(power(-52, 4.5, 47.54), 'Central Gaul')
+  assert.equal(power(-51, 4.5, 47.54), 'Roman Republic')
+  assert.equal(ledger.at(-1).length, 0)
+})
+test('WWI sectors persist independently and retire after the armistice', () => {
+  assert.equal(power(1915, 21.01, 52.23), undefined)
+  assert.equal(power(1916, 21.01, 52.23), 'Central Powers')
+  for (const [x, y, owner] of [
+    [24.11, 56.95, 'Central Powers'],
+    [13.23, 46.06, 'Central Powers'],
+    [35.22, 31.78, 'British Empire'],
+  ]) {
+    assert.equal(power(1917, x, y), undefined)
+    assert.equal(power(1918, x, y), owner)
+  }
+  assert.equal(ledger.at(1919).length, 0)
+  assert.equal(ledger.at(1916).length, 2)
+})
+test('changes invalidate cached years and reject conflicting previous owners', () => {
+  const db = new ControlLedger()
+  const shape = ledger.at(1916)[0].parts
+  db.set('s', 1914, 'west', 'A', 'B', shape)
+  assert.equal(db.at(1915)[0].power, 'B')
+  assert.throws(() => db.set('s', 1915, 'west', 'A', 'C', shape))
+  db.set('s', 1915, 'west', 'B', 'C', shape)
+  assert.equal(db.at(1915)[0].power, 'C')
+  assert.equal(db.at(1914)[0].power, 'B')
 })

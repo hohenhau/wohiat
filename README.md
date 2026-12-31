@@ -144,3 +144,11 @@ Drag, pinch and wheel inputs share one update per animation frame. A simplified 
 Run `python3 scripts/neighbours.py` with Shapely 2 and Node after changing boundaries or affiliations. It considers the union of neighbouring owners across all base dates, including near misses up to 0.075 degrees. It preserves designated colours, chooses alternatives for similar neighbours and checks for exact collisions. This checks base colours. Geographic overlays, terrain and colour fades can affect visual contrast.
 
 Search for **American Civil War** to start in January 1861. Step through 1866 to see secession, estimated Confederate control, and the end of the war. See [sources and limits](data/control-sources.md).
+
+### Exploring campaigns
+
+Open search and select **Gallic Wars**, **American Civil War** or **First World War**. Select a year to keep the camera fixed or follow a child event to focus the globe. Zooming closer and narrowing the timeline reveal less prominent events. Search always includes the full catalogue. The gold dots above the ruler mark start years. See [coverage, precision and sources](data/campaign-sources.md).
+
+In `campaigns.js`, `record` links dated Feature objects to parents, participants, sources and consequences. The significance threshold combines map zoom and ruler scale. Conflict and theatre coordinates are camera targets. Only events and campaigns with locations create markers. Estimated territorial control uses separate geometry.
+
+`ControlLedger.set` records a sector, its effective January, related event, previous controller, new controller, geometry and display metadata. Each revision supersedes only that sector. A null controller retires the overlay. `ledger.at(year)` selects and caches active revisions for forward and backward navigation. Geometry is still stored as whole sector outlines. The 53 reference maps, WWII and Ukraine retain their existing renderers.
