@@ -8,6 +8,8 @@ const {
   containsPoint,
   appearance,
   snapshotAt,
+  snapshotRows,
+  buildTerritories,
   mapColor,
   chronicles,
   ledger,
@@ -23,6 +25,8 @@ const {
     'data/boundaries',
     'data/central',
     'data/modern',
+    'data/sudan',
+    'territories',
     'data/ukraine',
     'data/fronts',
     'data/affiliations',
@@ -36,7 +40,7 @@ const {
   ]
     .map((n) => fs.readFileSync(__dirname + '/../' + n + '.js', 'utf8'))
     .join('\n') +
-    ';const years=Object.keys(boundaries).map(Number).sort((a,b)=>a-b);({controlAreas,transitionPlan,containsPoint,appearance,snapshotAt,mapColor,chronicles,ledger,ControlLedger,eventThreshold,matchingEvents,evidence})',
+    ';const years=snapshotDates();({snapshotRows,buildTerritories,controlAreas,transitionPlan,containsPoint,appearance,snapshotAt,mapColor,chronicles,ledger,ControlLedger,eventThreshold,matchingEvents,evidence})',
 )
 function at(parts, x, y) {
   return parts.some((rings) => rings.filter((ring) => containsPoint(ring, x, y)).length % 2)
@@ -193,4 +197,35 @@ test('late maps restore the unnamed Swiss mainland once', () => {
     assert.equal(owners.length, 1)
     assert.equal(owners[0][0], 'Switzerland')
   }
+})
+
+test('South Sudan appears on the first January after independence without changing other countries', () => {
+  const old = snapshotRows(2010),
+    split = snapshotRows(2012)
+  for (const year of [2010, 2011, 2012, 2013, 2026]) {
+    const { frames, selected } = transitionPlan(year)
+    assert.equal(frames.length, 1)
+    const rows = snapshotRows(selected)
+    const owner = (x, y) =>
+      rows
+        .filter((r) => at(r[3], x, y))
+        .map((r) => r[0])
+        .join(',')
+    assert.equal(owner(32.53, 15.5), 'Sudan')
+    assert.equal(owner(31.58, 4.85), year < 2012 ? 'Sudan' : 'South Sudan')
+  }
+  assert.ok(old.every((r) => r[0] === 'Sudan' || split.includes(r)))
+  assert.equal(split.length, old.length + 1)
+  assert.notEqual(mapColor('Sudan', 2012, 2012), mapColor('South Sudan', 2012, 2012))
+  const records = buildTerritories(
+    split.filter((r) => r[0].endsWith('Sudan')),
+    2012,
+  )
+  const [north, south] = records
+  assert.ok(north.shared.length > 25)
+  assert.ok(
+    north.shared.every((a) =>
+      south.shared.some((b) => a.segment === b.segment && a.reversed !== b.reversed),
+    ),
+  )
 })

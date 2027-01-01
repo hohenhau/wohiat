@@ -11,6 +11,8 @@ function adjacent(v) {
 function transitionPlan(v) {
   let [a, b] = adjacent(v)
   let t = a === b ? 0 : territorialFraction('Rome', a, b, v)
+  // The secession on 9 July 2011 first appears on the 1 January 2012 map.
+  if (a === 2010 && b === 2012) t = Math.max(0, v - 2011)
   if (v >= 1914 && v < 1920) t = Math.max(0, Math.min(1, v - 1918))
   if (v >= 1930 && v < 1946) {
     if (v < 1939) {
@@ -36,6 +38,7 @@ function boundaryCaption() {
   const annual = controlCaption(year)
   if (annual) return annual
   const { frames, selected } = transitionPlan(year)
+  if (selected === 2012) return '2010 map · Sudan split from 1 Jan 2012'
   if (frames.length === 1) return 'Boundary map · ' + format(selected)
   return 'Colour fade · ' + format(frames[0].date) + ' – ' + format(frames[1].date)
 }
@@ -130,8 +133,8 @@ function mapColor(name, v, date) {
   if (date != null) return colorAt(date)
   const [a, b] = adjacent(v)
   if (a === b) return colorAt(a)
-  const first = boundaries[a].some((row) => row[0] === name)
-  const last = boundaries[b].some((row) => row[0] === name)
+  const first = snapshotRows(a).some((row) => row[0] === name)
+  const last = snapshotRows(b).some((row) => row[0] === name)
   if (!first || !last) return colorAt(first ? a : b)
   const left = colorAt(a),
     right = colorAt(b)

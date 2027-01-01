@@ -223,6 +223,19 @@ function showArea(a) {
       a.note,
     )
 
+  if (a.name === 'South Sudan' || (a.name === 'Sudan' && year >= 2010)) {
+    const current =
+      year < 2012
+        ? 'The 1 January map still shows a united Sudan. '
+        : 'The boundary is approximate. The status of Abyei remains disputed. '
+    return inspect(
+      a.displayName,
+      '1 January ' + format(year) + ' · Political boundary',
+      'South Sudan became independent on 9 July 2011 and joined the United Nations on 14 July. ' +
+        current +
+        'WoHiAt shows the split from 1 January 2012.',
+    )
+  }
   inspect(
     a.displayName,
     boundaryCaption(),

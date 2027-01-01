@@ -9,6 +9,7 @@ function featureDestination(feature, current) {
       : feature.startTime
   const center = feature.anchor(date)
   if (route) return { date, center, magnification: 1, level: 1 }
+  if (feature.layer === 'cities') return { date, center, magnification: 5 }
   const magnification =
     feature.shape === 'area'
       ? Math.min(96, Math.max(4, 4 / Math.abs(feature.coordinates[1].longitude - center[0])))
@@ -112,7 +113,11 @@ function openSearch() {
         if (seen.has(n) || !(q ? n.toLowerCase().includes(q) : n === 'Roman Empire')) continue
         seen.add(n)
         const date = t === 1938 || t === 1945 ? t + 1 : t
-        regionResult(n, date, p, 1.45, () => regions.find((a) => a.name === sourceName))
+        if (t === 2012 && (n === 'Sudan' || n === 'South Sudan')) {
+          regionResult(n, Math.max(date, configs.human.value), [30, 12], 5, () =>
+            regions.find((a) => a.name === sourceName),
+          )
+        } else regionResult(n, date, p, 1.45, () => regions.find((a) => a.name === sourceName))
         if (seen.size === 30) return
       }
     }

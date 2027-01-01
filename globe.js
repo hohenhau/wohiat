@@ -372,7 +372,8 @@ function draw() {
     if (selectedLife && hits.at(-1)?.f === selectedLife) {
       const hit = hits.pop()
       hits.unshift(hit)
-      if (layers.labels) label(hit.f.name, hit.x, hit.y - 14, '600 12px sans-serif', hit.color, 0.2)
+      if (layers.labels)
+        hit.labelled = label(hit.f.name, hit.x, hit.y - 14, '600 12px sans-serif', hit.color, 0.2)
     }
     if (layers.canals && layers.labels && zoom > 8)
       for (const { name, opened, point } of canals) {
@@ -397,11 +398,25 @@ function draw() {
           r < 225 ? 1 : 1.75,
         )
     }
-    ctx.globalAlpha = 1
-    for (const { f, x, y, color } of hits) {
-      if (layers.labels && f !== selectedLife)
-        label(f.name, x, y - 14, '500 12px sans-serif', f.layer === 'people' ? color : '#fff7e6', 0.2)
+    // Keep city dots selectable at world scale. Fade their names in only
+    // at regional zoom, without reserving space for invisible labels.
+    const cityOpacity = clamp(zoom - 4, 0, 1)
+    for (const hit of hits) {
+      const { f, x, y, color } = hit
+      if (!layers.labels || f === selectedLife) continue
+      const opacity = f.layer === 'cities' ? cityOpacity : 1
+      if (!opacity) continue
+      ctx.globalAlpha = opacity
+      hit.labelled = label(
+        f.name,
+        x,
+        y - 14,
+        '500 12px sans-serif',
+        f.layer === 'people' ? color : '#fff7e6',
+        0.2,
+      )
     }
+    ctx.globalAlpha = 1
     if (layers.labels && r > 570)
       for (const area of controlHits) {
         if (!area.point) continue

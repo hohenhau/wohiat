@@ -245,7 +245,9 @@ function bindCamera() {
   function pickAt(x, y) {
     let hit =
       hits.find((h) => Math.hypot(h.x - x, h.y - y) < 11) ||
-      hits.find((h) => Math.abs(h.y - y - 14) < 8 && Math.abs(h.x - x) < h.f.name.length * 3.4)
+      hits.find(
+        (h) => h.labelled && Math.abs(h.y - y - 14) < 8 && Math.abs(h.x - x) < h.f.name.length * 3.4,
+      )
     if (hit) return showFeature(hit.f)
     if (mode !== 'human' || !layers.borders || !invert(x, y) || !onMapLand(x, y)) return
     const contains = (area) => politicalInk.isPointInPath(area.path, x * dpr, y * dpr, 'evenodd')

@@ -79,6 +79,30 @@ def check(page):
     page.wait_for_function("Number(document.querySelector('#ruler').ariaValueNow) > 1", polling=100)
     page.locator('#play').click()
     assert page.locator('#play').get_attribute('aria-label') == 'Play timeline'
+    # City names appear only at regional zoom. Their markers remain interactive.
+    page.evaluate("switchTo('human',{date:100,center:[12.49,41.9],magnification:1})")
+    assert page.evaluate("hits.some(h=>h.f.name==='Rome' && h.f.layer==='cities')")
+    assert not page.evaluate("hits.some(h=>h.f.layer==='cities' && h.labelled)")
+    page.evaluate("magnify(5)")
+    assert page.evaluate("hits.some(h=>h.f.layer==='cities' && h.labelled)")
+
+    search('South Sudan')
+    assert date() == 2012
+    assert page.locator('#detail h2').text_content() == 'South Sudan'
+    page.locator('#prev').click()
+    assert date() == 2011 and not page.evaluate("regions.some(r=>r.name==='South Sudan')")
+    page.locator('#next').click()
+    assert page.evaluate("regions.some(r=>r.name==='South Sudan')")
+    # The largest blank rings in Severnaya Zemlya should be clickable even on
+    # the derived Sudan frame. Test the actual projected paths, not just IDs.
+    for year, owner in [(1960, 'USSR'), (2012, 'Russia')]:
+        page.evaluate("""date=>switchTo('human',{date,center:[97,79.5],magnification:30})""", year)
+        assert page.evaluate("""owner=>[[97,79.48],[95,80.63],[102.81,78.69]].every(point=>{
+            const [x,y]=project(point)
+            return islandHits.some(h=>h.name===owner && politicalInk.isPointInPath(
+                h.path,x*dpr,y*dpr,'evenodd'))
+        })""", owner)
+
     # Compare indexed culling against the projector near seams and poles.
     missed = page.evaluate("""() => {
         const missed = []

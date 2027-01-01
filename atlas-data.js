@@ -5,11 +5,9 @@ const atlasData = {
   people,
   geography: { svg: atlasSVG, rivers: riverData, plates, iceFields, earthImage, worldDepth, northDepth },
   territories: territoryStore(
-    Object.keys(boundaries)
-      .map(Number)
-      .sort((a, b) => a - b),
+    snapshotDates(),
     snapshotRows,
-    (date) => islandLinks[date] ?? {},
+    (date) => islandLinks[baseMapYear(date)] ?? {},
     (rows, date) => rhineRows(rows, date),
   ),
 }

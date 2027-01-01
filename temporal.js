@@ -154,6 +154,7 @@ const powerColors = new Map(
     'Vichy France': '#8c75aa',
     Ukraine: '#e4b54c',
     Russia: '#b57683',
+    'South Sudan': '#4786aa',
     'United States': '#51999f',
     'Empire of Japan': '#2676ad',
     'Imperial Japan': '#2676ad',
@@ -168,7 +169,8 @@ const powerColors = new Map(
 class Territory {
   static registry = new Map()
   static forRegion(name, date) {
-    const owner = typeof affiliations === 'undefined' ? name : (affiliations[date]?.[name] ?? name)
+    const owner =
+      typeof affiliations === 'undefined' ? name : (affiliations[baseMapYear(date)]?.[name] ?? name)
     const id =
       owner === 'Dutch Republic'
         ? 'Netherlands'
@@ -219,11 +221,20 @@ class Region extends Temporal {
 // Keep the raw source immutable. Rendering and search share one normalized
 // set of rows per snapshot, including the expensive 1920 duplicate check.
 const correctedSnapshots = new Map()
+// Derived frames inherit all unaffected geography and affiliations.
+function baseMapYear(date) {
+  return date === 2012 ? 2010 : date
+}
+function snapshotDates() {
+  return [...Object.keys(boundaries).map(Number), 2012].sort((a, b) => a - b)
+}
 function snapshotRows(time) {
   if (!correctedSnapshots.has(time)) correctedSnapshots.set(time, normalizeSnapshot(time))
   return correctedSnapshots.get(time)
 }
 function normalizeSnapshot(time) {
+  if (time === 2012)
+    return snapshotRows(baseMapYear(time)).flatMap((row) => (row[0] === 'Sudan' ? sudanSplit : [row]))
   const rows = boundaries[time].map((row) =>
     row[0] === 'Burgandy' ? ['Burgundy', ...row.slice(1)] : row,
   )

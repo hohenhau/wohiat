@@ -1,12 +1,14 @@
 """Build dated whole-island links using the existing SVG shore ring IDs."""
 from collections import defaultdict
 import json
+import math
 from pathlib import Path
 import re
 import sys
 import numpy as np
 import shapely as s
 from shapely.geometry import Polygon, shape
+from shapely.affinity import scale
 
 data = Path(__file__).resolve().parents[1] / 'data'
 svg = (data/'atlas.js').read_text()
@@ -61,6 +63,27 @@ for col, island in enumerate(islands):
         modern[col] = 'Fiji'
     elif island.distance(s.Point(-173.77334, -15.95618)) < .06:
         modern[col] = 'Tonga'
+# A longitude degree is only ~25 km in the high Arctic. For otherwise
+# unresolved tiny offshore rings, compare local distances in kilometres.
+# Keep estimates separate from evidence so they cannot seed other links.
+nearby_admin = {}
+for col, island in enumerate(islands):
+    if col in modern or coverage.get(col) or areas[col] >= .01:
+        continue
+    centre = island.representative_point()
+    cosine = max(.08, math.cos(math.radians(centre.y)))
+    reach = 45 / (111 * cosine)
+    window = island.envelope.buffer(reach)
+    local = scale(island, xfact=cosine, origin=centre)
+    distances = []
+    for j in admin_tree.query(window, predicate='intersects'):
+        shore = scale(admin[j].intersection(window), xfact=cosine, origin=centre)
+        distance = local.distance(shore) * 111
+        if distance <= 45:
+            distances.append((distance, countries[j]['properties']['ADMIN']))
+    if len(distances) == 1 and distances[0][0] <= 25:
+        nearby_admin[col] = distances[0][1]
+
 aliases = {'United States of America':'United States', 'United Kingdom':'United Kingdom',
            'United Republic of Tanzania':'Tanzania, United Republic of',
            'South Korea':'Korea, Republic of', 'Russian Federation':'Russia',
@@ -94,9 +117,14 @@ for date, records in maps.items():
     # modern coverage agrees with a unique nearby historical territory.
     coastal = coast_index if 1878 <= year < 1994 else None
     for col, country in modern.items():
-        if areas[col] >= 2:
-            continue
         x,y = islands[col].representative_point().coords[0]
+        # Large high-latitude rings are exaggerated in square degrees.
+        # Require full administrative evidence instead of excluding them.
+        if areas[col] >= 2:
+            if year < 1994:
+                continue
+            if coverage[col][country] < .95 or col in historical:
+                continue
         label = aliases.get(country, country)
         parent = sovereigns[country]
         owner = aliases.get(parent, parent)
@@ -231,6 +259,23 @@ for k, year in enumerate(years):
                 assignments[i] = next(iter(matches))+'|~'
     for i, name in candidates[year].items():
         assignments.setdefault(i, name+'|~')
+    # Fill Soviet-era omissions only in the Arctic. Keep these inferred
+    # assignments out of the historical evidence used by other snapshots.
+    if 1930 <= year < 1994:
+        for i, country in modern.items():
+            if (country == 'Russia' and islands[i].centroid.y >= 70
+                and i not in conflicts[year] and i not in disputed[year]
+                and coverage.get(i, {}).get(country, 0) >= .95):
+                assignments.setdefault(i, 'USSR|~')
+    for i, country in nearby_admin.items():
+        if i in assignments or i in conflicts[year] or i in disputed[year]:
+            continue
+        if country == 'Russia' and islands[i].centroid.y >= 70 and 1930 <= year < 1994:
+            assignments[i] = 'USSR|~'
+        elif year >= 1994 and country != 'Antarctica':
+            label = aliases.get(country, country)
+            if label in {row[0] for row in maps[str(year)]}:
+                assignments[i] = label + '|~'
     by_name = defaultdict(list)
     for col,name in sorted(assignments.items()):
         by_name[name].append(ids[col])

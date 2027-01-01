@@ -94,3 +94,19 @@ test('large western Mediterranean islands remain assigned across early modern an
     for (const id of [2989, 2990, 3204, 3205, 3206])
       assert.ok(affiliation(year, id), year + ' ring ' + id)
 })
+test('large Arctic islands and their islets inherit the appropriate dated affiliations', () => {
+  for (const year of [1930, 1938, 1945, 1960, 1994, 2000, 2010]) {
+    for (const id of [51, 53, 55, 3061, 3863, 3783, 3784])
+      assert.equal(
+        affiliation(year, id)?.replace(/\|~$/, ''),
+        year < 1994 ? 'USSR' : 'Russia',
+        year + ' ring ' + id,
+      )
+    if (year >= 1994) {
+      for (const id of [3199, 3795]) assert.equal(affiliation(year, id), 'Canada')
+      assert.equal(affiliation(year, 3216), 'Norway')
+      // Divided islands must retain the individual political polygons.
+      for (const id of [22, 33, 76, 2552, 3203]) assert.equal(affiliation(year, id), undefined)
+    }
+  }
+})
