@@ -8,6 +8,12 @@ from shapely.geometry import Polygon, box
 
 data = Path(__file__).resolve().parents[1]/'data'
 maps = json.loads((data/'boundaries.js').read_text().split('=',1)[1].strip().rstrip(';'))
+# Use the same corrected Polish outline as the viewer.
+interwar = json.loads((data/'interwar.js').read_text().split('=',1)[1])
+for year, rows in interwar.items():
+    replaced = {r[0] for r in rows}
+    maps[year] = [r for r in maps[year] if r[0] not in replaced] + rows
+
 def country(year, *names):
     return union_all([Polygon(p[0],p[1:]).buffer(0) for n,_,_,parts in maps[str(year)]
                       if n in names for p in parts]).intersection(box(-10,35,45,72))
@@ -41,6 +47,14 @@ for y,centre in {
     1918:[(2.91,50.25),(3.16,50.13),(3.27,49.86),(3.36,49.64),(3.5,49.5)]
 }.items():
     add('west'+str(y),west.intersection(east(flanders+centre+lorraine)))
+# Plebiscite perimeter, generalised from the League of Nations map, p. 165.
+add('upperSilesia', Polygon([
+    (17.61,51.08),(18.12,51.08),(18.50,50.96),(18.61,50.82),(18.85,50.78),
+    (19.09,50.63),(19.13,50.46),(19.04,50.39),(19.14,50.24),(19.24,50.12),
+    (19.1,49.97),(18.73,49.91),(18.27,50.01),(17.75,50.04),(17.68,50.34),
+    (17.32,50.31),(17.5,50.49),(17.46,50.64),(17.63,50.70),
+    (17.39,50.85),(17.59,51.02),(17.61,51.08)
+]).intersection(country(1930,'Germany','Poland')))
 poland=country(1938,'Poland')
 soviet=east([(23,56.5),(22.91,54.1),(22.73,53.79),(22.3,53.5),(21.89,53.21),
              (21.72,52.92),(22,52.68),(22.86,52.37),(23.65,52.09),(23.68,51.48),

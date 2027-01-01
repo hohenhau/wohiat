@@ -302,7 +302,11 @@ function regionPaths(records, date) {
 // without a transparent seam. The final shoreline clip remains sharp.
 let blurBuffer
 function featherFill(precision) {
-  const sigma = dpr * Math.min(10, Math.max(1.6, r * 0.0025)) * (precision === 1 ? 1 : 0.5)
+  const sigma =
+    dpr *
+    (precision === 'homeland'
+      ? clamp(r * 0.009, 4, 18)
+      : clamp(r * 0.0025, 1.6, 10) * (precision === 1 ? 1 : 0.5))
   stage.save()
   stage.resetTransform()
   stage.globalAlpha = 1
@@ -343,6 +347,7 @@ function drawTerritories() {
   const { frames, selected, outline } = transitionPlan(shown)
   // Composite completed fills, not individual translucent polygons. This
   // keeps unchanged areas at constant opacity and avoids doubled strokes.
+  patterns.active = false
   for (const { date, weight } of frames) {
     const entries = regionPaths(atlasData.territories.snapshot(date), date)
     const islands = islandAreas(date, entries)
@@ -352,8 +357,10 @@ function drawTerritories() {
     }
     stage.setTransform(dpr, 0, 0, dpr, 0, 0)
     stage.clearRect(0, 0, innerWidth + 1, innerHeight + 1)
-    for (const precision of [1, 2, 3]) {
-      const group = entries.filter((a) => a.precision === precision)
+    for (const precision of [1, 'homeland', 2, 3]) {
+      const group = entries.filter(
+        (a) => (a.evidence?.homeland ? 'homeland' : a.precision) === precision,
+      )
       if (!group.length) continue
       const ink = precision === 3 ? stage : haze
       if (ink === haze) {
@@ -362,12 +369,13 @@ function drawTerritories() {
       }
       for (const a of group) {
         ink.globalAlpha = territoryOpacity(a)
-        ink.fillStyle = territoryFill(ink, a)
+        ink.fillStyle = a.color
         ink.fill(a.path, 'evenodd')
       }
       if (ink === haze) featherFill(precision)
     }
     paintIslands(islands)
+    maskColonies(entries, islands, weight)
     c.globalCompositeOperation = 'lighter'
     c.globalAlpha = weight
     c.drawImage(staging, 0, 0)
@@ -400,30 +408,50 @@ function drawTerritories() {
   c.fill(lakePath, 'evenodd')
   c.globalCompositeOperation = 'source-over'
   politicalTexture.needsUpdate = true
+  if (patterns.active) patterns.texture.needsUpdate = true
 }
 
-// A repeating tile in screen pixels keeps the two bands equally legible at
-// every scale. Military control uses narrower, dark strokes in the other direction.
-const colonialTiles = new WeakMap()
-function territoryFill(ink, area) {
-  if (!area.colonyOf) return area.color
-  let cache = colonialTiles.get(ink)
-  if (!cache) colonialTiles.set(ink, (cache = new Map()))
-  if (cache.has(area.color)) return cache.get(area.color)
-  const tile = document.createElement('canvas')
-  const size = (tile.width = tile.height = 14)
-  const g = tile.getContext('2d')
-  g.fillStyle = area.color
-  g.fillRect(0, 0, size, size)
-  g.strokeStyle = mixColor(area.color, '#ffffff', 0.47)
-  g.lineWidth = 3.6
-  for (const x of [-size, 0, size]) {
-    g.moveTo(x - size, -size)
-    g.lineTo(x + 2 * size, 2 * size)
+// Only coverage lives in screen space. The shader draws the stripes in
+// geographic coordinates. Allocate one CSS pixel per mask sample, even on
+// high-DPI screens, and skip clearing/uploading on maps without patterns.
+const patterns = {
+  canvas: document.createElement('canvas'),
+  active: false,
+}
+patterns.texture = screenTexture(patterns.canvas)
+function patternMask() {
+  const { canvas, texture } = patterns
+  const ink = canvas.getContext('2d')
+  if (!patterns.active) {
+    if (canvas.width !== innerWidth || canvas.height !== innerHeight) {
+      texture.dispose()
+      canvas.width = innerWidth
+      canvas.height = innerHeight
+    }
+    ink.fillStyle = '#000'
+    ink.fillRect(0, 0, innerWidth, innerHeight)
+    patterns.active = true
   }
-  g.stroke()
-  const pattern = ink.createPattern(tile, 'repeat')
-  if (cache.size >= 64) cache.clear()
-  cache.set(area.color, pattern)
-  return pattern
+  return ink
+}
+
+function maskColonies(entries, islands, weight) {
+  if (!entries.some((a) => a.colonyOf) && !islands.some((a) => a.colonyOf)) return
+  const mask = patternMask()
+  mask.save()
+  mask.globalCompositeOperation = 'lighter'
+  mask.globalAlpha = weight
+  mask.fillStyle = '#f00'
+  // Whole-island fills supersede partial mainland coverage.
+  if (islands.length) {
+    const mainland = new Path2D()
+    mainland.rect(0, 0, innerWidth, innerHeight)
+    for (const island of islands) mainland.addPath(island.path)
+    mask.save()
+    mask.clip(mainland, 'evenodd')
+  }
+  for (const area of entries) if (area.colonyOf) mask.fill(area.path, 'evenodd')
+  if (islands.length) mask.restore()
+  for (const island of islands) if (island.colonyOf) mask.fill(island.path, 'evenodd')
+  mask.restore()
 }

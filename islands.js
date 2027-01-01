@@ -113,7 +113,7 @@ function paintIslands(islands) {
   stage.globalCompositeOperation = 'source-over'
   for (const area of islands) {
     stage.globalAlpha = territoryOpacity(area)
-    stage.fillStyle = territoryFill(stage, area)
+    stage.fillStyle = area.color
     stage.fill(area.path, 'evenodd')
   }
   stage.restore()

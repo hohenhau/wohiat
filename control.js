@@ -5,6 +5,8 @@ function controlYear(v) {
 function controlCaption(y) {
   if (y >= -58 && y <= -50) return 'Gaul · 1 Jan ' + format(y) + ' · estimated extent'
   if (y === 1914) return '1 Jan 1914 · pre-war borders'
+  if (y === 1921 || y === 1922) return '1 Jan ' + y + ' · Upper Silesia under Allied administration'
+  if (y === 1923) return '1 Jan 1923 · Upper Silesia partitioned'
   if (y === 1919) return 'Postwar reference · 1920 map'
   if (y >= 1861 && y <= 1866)
     return (
@@ -36,6 +38,18 @@ function controlAreas(y) {
   }
   const germany = 'Germany',
     ussr = 'USSR'
+  // The commission governed the plebiscite area until the 1922 handover.
+  if (y === 1921 || y === 1922) {
+    zone(
+      'upperSilesia',
+      'Upper Silesia',
+      'Inter-Allied Commission',
+      null,
+      'The Inter-Allied Commission administered the plebiscite area. In June and July 1922, the eastern part passed to Poland and the western part to Germany. The extent is approximate.',
+      false,
+      fronts.upperSilesia,
+    )
+  }
   if (y >= 1940 && y <= 1945) {
     const polish = 'Poland remained a state under occupation, with a government in exile.'
     if (y <= 1941) {
@@ -205,16 +219,14 @@ function renderControl(c, v) {
     c.globalAlpha = 0.65 * weight
     c.fillStyle = color
     c.fillRect(0, 0, innerWidth, innerHeight)
-    if (area.occupied) {
-      c.globalAlpha = 0.32 * weight
-      c.strokeStyle = mixColor(color, '#192136', 0.55)
-      c.lineWidth = 1.2
-      c.beginPath()
-      for (let x = -innerHeight; x < innerWidth; x += 8) {
-        c.moveTo(x, innerHeight)
-        c.lineTo(x + innerHeight, 0)
-      }
-      c.stroke()
+    // Control takes precedence over colonial stripes. Green marks occupations.
+    if (area.occupied || patterns.active) {
+      const mask = patternMask()
+      mask.save()
+      mask.globalAlpha = weight
+      mask.fillStyle = area.occupied ? '#0f0' : '#000'
+      mask.fill(path, 'evenodd')
+      mask.restore()
     }
     c.restore()
     // Avoid giving illustrative sectors the appearance of surveyed borders.

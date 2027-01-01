@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
 const {
+  homelandRows,
   buildTerritories,
   territoryStore,
   RegionGrid,
@@ -12,10 +13,19 @@ const {
   peopleData,
   personColor,
 } = vm.runInNewContext(
-  ['temporal', 'territories', 'spatial', 'time', 'views', 'data/people', 'person-style']
+  [
+    'temporal',
+    'data/homelands',
+    'territories',
+    'spatial',
+    'time',
+    'views',
+    'data/people',
+    'person-style',
+  ]
     .map((name) => fs.readFileSync(__dirname + '/../' + name + '.js', 'utf8'))
     .join('\n') +
-    ';({buildTerritories,territoryStore,RegionGrid,viewBounds,encodeView,decodeView,peopleData,personColor})',
+    ';({homelandRows,buildTerritories,territoryStore,RegionGrid,viewBounds,encodeView,decodeView,peopleData,personColor})',
   { URLSearchParams },
 )
 const square = (name, x, precision = 3, metadata = {}) => [
@@ -157,4 +167,21 @@ test('each biography has a distinct colour independent of display name and sort 
   const colors = peopleData.map(personColor)
   assert.equal(new Set(colors).size, peopleData.length)
   peopleData.forEach((p, i) => assert.equal(personColor({ ...p, name: 'Renamed' }), colors[i]))
+})
+
+test('homelands keep their names and evidence without being joined as surveyed borders', () => {
+  const rows = ['Osage', 'Iowa', 'South Carolina'].map((name, i) => {
+    const row = square(name, i)
+    row[2] = [-95, 37]
+    return row
+  })
+  const corrected = homelandRows(rows, 1715)
+  const [osage, iowa, colony] = buildTerritories(corrected, 1715)
+  assert.equal(osage.precision, 1)
+  assert.equal(osage.evidence.sourcePrecision, 3)
+  assert.equal(osage.shared.length, 0)
+  assert.ok(osage.independent && iowa.independent)
+  assert.equal(colony.precision, 3)
+  assert.equal(rows[0][1], 3)
+  assert.equal(homelandRows(rows, 2010), rows)
 })

@@ -833,3 +833,96 @@ aside {
   text-underline-offset: 3px;
   font-size: 14px;
 }
+
+/* Split camera button. Keep the menu above the cards and the mobile epoch bar. */
+header:has(#captureOptions[aria-expanded='true']) {
+  z-index: 20;
+}
+.capture {
+  display: flex;
+  position: relative;
+  border-radius: 12px;
+}
+.capture > button {
+  height: 40px;
+}
+#capture {
+  border-radius: 11px 0 0 11px;
+  padding: 0 10px;
+}
+#captureOptions {
+  border-left: 1px solid var(--line);
+  padding: 0 4px;
+  border-radius: 0 11px 11px 0;
+}
+#captureOptions svg {
+  width: 15px;
+}
+#captureOptions[aria-expanded='true'] {
+  background: #91cef81a;
+  color: var(--accent);
+}
+#captureMenu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: -52px;
+  padding: 6px;
+  width: max-content;
+  background: #101a28fa;
+  box-shadow: 0 8px 26px #0006;
+}
+#captureMenu button {
+  width: 100%;
+  justify-content: start;
+  padding: 0 12px;
+  font-size: 13px;
+}
+#captureMenu i {
+  color: var(--accent);
+}
+#captureMenu button:nth-child(3) {
+  border-top: 1px solid var(--line);
+}
+#captureStatus {
+  position: fixed;
+  top: 100px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  color: var(--accent);
+  background: #101a28f5;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  z-index: 22;
+  font-size: 13px;
+  text-align: center;
+  pointer-events: none;
+}
+@media (min-width: 761px) and (max-width: 860px) {
+  .actions {
+    gap: 4px;
+  }
+  .actions > button {
+    padding: 0 8px;
+  }
+}
+@media (max-width: 430px) {
+  #captureMenu {
+    right: -40px;
+  }
+  .brand {
+    gap: 5px;
+    font-size: 23px;
+  }
+  .brand svg {
+    width: 27px;
+  }
+}
+@media (max-width: 350px) {
+  .brand svg {
+    display: none;
+  }
+  .actions > button {
+    padding: 0 7px;
+  }
+}

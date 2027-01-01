@@ -243,7 +243,10 @@ function showArea(a) {
     )
     sourceField(
       {
-        maps: [['WoHiAt · Annual control maps', 'data/control-sources.md']],
+        maps:
+          a.id === 'upperSilesia'
+            ? [dateReferences.upperSilesia, dateReferences.katowice]
+            : [['WoHiAt · Annual control maps', 'data/control-sources.md']],
         dates: period.sources.map((key) => dateReferences[key]),
       },
       a,
@@ -269,8 +272,16 @@ function showArea(a) {
   if (a.colonyOf) notes.push('Colonial administration · ' + a.colonyOf)
   else if (a.island)
     notes.push((a.estimated ? 'Estimated affiliation · ' : 'Island affiliation · ') + a.affiliation.id)
+  if (a.name === 'East Prussia')
+    notes.push('German province separated from the rest of Germany by the Polish Corridor.')
+  if (a.name === 'Danzig' && year >= 1921 && year < 1940)
+    notes.push('Free City under League of Nations protection.')
   if (a.disputed) notes.push('Disputed boundary. Other claims may overlap.')
-  if (a.precision < 3) notes.push('Approximate extent with uncertain boundaries.')
+  if (a.evidence?.homeland)
+    notes.push(
+      'Approximate homeland. Areas of settlement, travel and seasonal use could overlap and change over time.',
+    )
+  else if (a.precision < 3) notes.push('Approximate extent with uncertain boundaries.')
   if (a.name === 'South Sudan' || (a.name === 'Sudan' && year >= 2010))
     notes.push(
       'South Sudan became independent on 9 July 2011 and joined the United Nations on 14 July. WoHiAt shows the split from 1 January 2012. The status of Abyei remains disputed.',
@@ -328,6 +339,11 @@ function sourceField(sources, area, period) {
             : '') +
           'WoHiAt simplifies the outlines and aligns them with the coastline.',
       )
+    if (sources.maps.includes(dateReferences.eastPrussia))
+      add(
+        'p',
+        'WoHiAt uses a shared German–Polish frontier based on the 1930 outline, with the Upper Silesian partition drawn from the League of Nations map.',
+      )
     sources.maps.forEach(link)
     if (area.island)
       add(
@@ -342,6 +358,11 @@ function sourceField(sources, area, period) {
         'The stripes use the colour of ' +
           area.colonyOf +
           '. WoHiAt combines the source’s dependency records with dated editorial corrections.',
+      )
+    if (area.evidence?.homeland)
+      add(
+        'p',
+        'WoHiAt softens the source polygon because the map alone cannot establish an exact boundary. Blank areas can reflect gaps in the records.',
       )
     if (area.name === 'Kingdom of Kongo')
       add('p', 'WoHiAt corrects the French affiliation in the 1878 and 1880 records for this kingdom.')

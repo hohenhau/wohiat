@@ -74,6 +74,9 @@ for row in json.loads((root/'years.json').read_text())['years']:
         links.pop('Congo', None)
     if year==1715:
         links.pop('Hindu kingdoms', None)
+    # A non-contiguous province of Germany, also split out in interwar.js.
+    if year in (1920, 1930, 1938):
+        links['East Prussia'] = 'Germany'
     if year >= 1997:
         links.pop('Hong Kong', None)
     if year == 1500:

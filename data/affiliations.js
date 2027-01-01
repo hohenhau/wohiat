@@ -392,7 +392,8 @@ const affiliations = {
     "Hong Kong": "United Kingdom",
     "Spanish Morocco": "Spain",
     "Bahamas": "United Kingdom",
-    "Turks and Caicos Islands": "United Kingdom"
+    "Turks and Caicos Islands": "United Kingdom",
+    "East Prussia": "Germany"
   },
   "1930": {
     "Hong Kong": "United Kingdom",
@@ -462,7 +463,8 @@ const affiliations = {
     "Dodecanese Islands": "Italy",
     "Spanish Morocco": "Spain",
     "Bahamas": "United Kingdom",
-    "Turks and Caicos Islands": "United Kingdom"
+    "Turks and Caicos Islands": "United Kingdom",
+    "East Prussia": "Germany"
   },
   "1938": {
     "Philippines": "United States",
@@ -538,7 +540,8 @@ const affiliations = {
     "American Samoa": "United States",
     "Fiji": "United Kingdom",
     "Hong Kong": "United Kingdom",
-    "Spanish Morocco": "Spain"
+    "Spanish Morocco": "Spain",
+    "East Prussia": "Germany"
   },
   "1945": {
     "Spanish Sahara": "Spain",

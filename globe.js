@@ -74,6 +74,9 @@ function blendGeology() {
 }
 const uniforms = {
   territories: { value: politicalTexture },
+  patternMask: { value: patterns.texture },
+  patterned: { value: false },
+  stripeScale: { value: 1 },
   political: { value: false },
   humanGrid: { value: false },
   previousAtlas: { value: previousTexture },
@@ -99,11 +102,27 @@ scene.add(
       transparent: true,
       vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader: `
- uniform sampler2D territories; uniform bool political,humanGrid;
+ uniform sampler2D territories,patternMask; uniform bool patterned; uniform float stripeScale; uniform bool political,humanGrid;
  uniform sampler2D atlas,earth,depthMap,north,previousAtlas; uniform float drop,previousDrop,progress;
  uniform vec2 center,angle;
  uniform float radius;
  uniform sampler2D cartography; uniform bool satellite,deep;
+ // Whole cycles around the earth meet at the date line. Crossfade between
+ // octaves on zoom so neither the camera nor the viewport sets the phase.
+ float stripe(float phase, float footprint, float width){
+   float edge=min(.49,footprint*.5);
+   float band=1.-smoothstep(width-edge,width+edge,abs(fract(phase)-.5));
+   return mix(band,2.*width,smoothstep(.22,.65,footprint));
+ }
+ float bands(float coord,float cycles,float width){
+   float level=log2(cycles);
+   float count=exp2(floor(level));
+   vec2 stepSize=vec2(dFdx(coord),dFdy(coord));
+   float footprint=length(fract(stepSize+.5)-.5)*count;
+   return mix(stripe(coord*count,footprint,width),
+              stripe(coord*count*2.,footprint*2.,width),
+              smoothstep(.3,.7,fract(level)));
+ }
  vec3 surface(vec2 uv,vec4 layer,bool deep,float drop){
    vec3 t=texture2D(earth,uv,-.65).rgb;
 
@@ -124,6 +143,13 @@ scene.add(
  }
  if(deep)base=vec3(.04,.16,.26);
    if(political)layer=texture2D(territories,screen);
+   if(patterned){
+     vec2 mask=texture2D(patternMask,screen).rg;
+     float colonial=bands(uv.x+.5*uv.y,stripeScale/14.,.18);
+     float occupied=bands(uv.x-.5*uv.y,stripeScale/8.,.11);
+     layer.rgb=mix(layer.rgb,vec3(1.),.47*mask.r*colonial);
+     layer.rgb=mix(layer.rgb,vec3(.098,.129,.212),.26*mask.g*occupied);
+   }
    vec3 result=mix(base,layer.rgb,layer.a);
    if(humanGrid){
     vec2 grid=uv*vec2(24.,12.);
@@ -292,6 +318,8 @@ function draw() {
   uniforms.satellite.value = layers.satellite
   uniforms.deep.value = ancient()
   uniforms.political.value = mode === 'human' && layers.borders
+  uniforms.patterned.value = uniforms.political.value && patterns.active
+  uniforms.stripeScale.value = 2 * Math.PI * r
   uniforms.humanGrid.value = mode === 'human' && layers.grid
   uniforms.drop.value = mode === 'deep' && !ancient() && layers.shelf ? seaDrop(-year) : 0
   renderer.render(scene, camera)

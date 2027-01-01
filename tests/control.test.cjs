@@ -24,6 +24,7 @@ const {
     'tests/support/field-morph',
     'data/boundaries',
     'data/central',
+    'data/interwar',
     'data/modern',
     'data/sudan',
     'territories',
@@ -228,4 +229,41 @@ test('South Sudan appears on the first January after independence without changi
       south.shared.some((b) => a.segment === b.segment && a.reversed !== b.reversed),
     ),
   )
+})
+
+test('interwar maps agree on both German frontiers, including southern East Prussia', () => {
+  let reference
+  for (const date of [1920, 1930, 1938]) {
+    const rows = snapshotRows(date)
+    const parts = (name) => rows.find(([n]) => n === name)[3]
+    for (const [name, x, y] of [
+      ['East Prussia', 20.48, 53.78],
+      ['East Prussia', 20.5, 54.71],
+      ['Danzig', 18.65, 54.35],
+      ['Poland', 17, 52.4],
+      ['Poland', 19.02, 50.26],
+      ['Germany', 18.67, 50.29],
+    ]) {
+      const owners = rows.filter((r) => at(r[3], x, y))
+      assert.equal(owners.length, 1, date + ' ' + name)
+      assert.equal(owners[0][0], name)
+    }
+    const records = buildTerritories(rows, date)
+    const edges = (name) => records.find((r) => r.name === name).shared.map((e) => e.segment)
+    const neighbours = new Set([...edges('East Prussia'), ...edges('Germany')])
+    const frontier = edges('Poland')
+      .filter((s) => neighbours.has(s))
+      .map((s) => String(s.coordinates))
+      .sort()
+    assert.ok(frontier.length > 28)
+    reference ??= frontier
+    assert.deepEqual(frontier, reference)
+    assert.equal(mapColor('East Prussia', date, date), mapColor('Germany', date, date))
+    assert.ok(parts('Danzig').length)
+  }
+  assert.equal(power(1922, 19.02, 50.26), 'Inter-Allied Commission')
+  assert.equal(power(1922, 18.67, 50.29), 'Inter-Allied Commission')
+  assert.equal(power(1923, 19.02, 50.26), undefined)
+  assert.equal(power(1927, 18.67, 50.29), undefined)
+  assert.equal(power(1940, 20.48, 53.78), undefined)
 })

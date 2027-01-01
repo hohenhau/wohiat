@@ -131,11 +131,42 @@ def check(page):
     page.mouse.click(*page.evaluate('[cx,cy]'))
     assert page.locator('#detail h2').text_content() == 'British Raj'
     assert 'United Kingdom' in page.locator('#detail p').text_content()
-    assert page.evaluate('''() => {
-        const area = regions.find(r => r.name === 'British Raj')
-        const pattern = territoryFill(stage, area)
-        return pattern instanceof CanvasPattern && pattern === territoryFill(stage, area)
-    }''')
+    # Move the camera by half a stripe. The pattern should correlate with the
+    # projected ground sample much more strongly than with a fixed screen row.
+    pixels = page.evaluate('''() => {
+    const gl = renderer.getContext()
+    const sample = () => {
+        draw()
+        const [x,y] = project([79,20])
+        const row = new Uint8Array(160*4)
+        gl.readPixels(Math.floor(cx)-80, Math.floor(innerHeight-y),160,1,gl.RGBA,gl.UNSIGNED_BYTE,row)
+        const offset = Math.floor(x)-Math.floor(cx)
+        const green = (delta) => Array.from({length:80}, (_,i) => row[(40+i+delta)*4+1])
+        return {offset,land:green(offset),screen:green(0)}
+    }
+    const before = sample()
+    navigating = true
+    lon += 360 / (2 * 2 ** Math.round(Math.log2(uniforms.stripeScale.value/14)))
+    const after = sample()
+    navigating = false
+    draw()
+    const error = key => after[key].reduce((sum,v,i) => sum + Math.abs(v-before[key][i]),0)/80
+    return {motion:after.offset,land:error('land'),screen:error('screen'),range:Math.max(...before.land)-Math.min(...before.land)}
+}''')
+    assert abs(pixels['motion']) > 3 and pixels['range'] > 15, pixels
+    assert pixels['land'] < pixels['screen'] * .5, pixels
+
+    for y in [1922, 1927, 1934]:
+        page.evaluate("y=>switchTo('human',{date:y,center:[21,54],magnification:15})", y)
+        assert page.evaluate('''() => {
+            const region = name => regions.find(r => r.name === name)
+            return region('Germany').color === region('East Prussia').color
+                && !region('East Prussia').colonyOf
+        }''')
+        page.mouse.click(*page.evaluate('[cx,cy]'))
+        assert page.locator('#detail h2').text_content() == 'East Prussia'
+        assert 'German province' in page.locator('#detail p').text_content()
+        page.locator('#detail button').first.click()
 
     # Compare indexed culling against the projector near seams and poles.
     missed = page.evaluate("""() => {
@@ -152,7 +183,55 @@ def check(page):
         return missed
     }""")
     assert not missed, missed
+    check_capture(page)
     assert not errors, errors
+
+
+def check_capture(page):
+    page.evaluate("""() => {
+        switchTo('human',{date:1727,center:[-97,46],magnification:2.55})
+        showArea(regions.find(r => r.name === 'Osage'))
+        // Exercise ClipboardItem without changing the developer's clipboard.
+        navigator.clipboard.write = async ([item]) => {
+            const blob = await item.getType('image/png')
+            const image = await createImageBitmap(blob)
+            window.lastCapture = [image.width,image.height,blob.size]
+            image.close()
+        }
+    }""")
+    assert 'Approximate homeland' in page.locator('#detail p').text_content()
+    assert page.evaluate("regions.find(r=>r.name==='Osage').independent")
+    options = page.locator('#captureOptions')
+    menu = page.locator('#captureMenu')
+    options.click()
+    assert menu.locator('button').count() == 4
+    page.keyboard.press('Escape')
+    assert not menu.is_visible() and page.locator('#detail').is_visible()
+
+    def copy(button):
+        page.evaluate('window.lastCapture=null')
+        button.click()
+        page.wait_for_function('!!window.lastCapture')
+        width, height, size = page.evaluate('window.lastCapture')
+        assert [width, height] == page.evaluate('[canvas.width,canvas.height]')
+        return size
+
+    full = copy(page.locator('#capture'))
+    options.click()
+    bare = copy(menu.locator('[data-output="copy"][data-hud="no"]'))
+    assert full != bare
+    for value, suffix in [('yes','1727.png'),('no','1727-map.png')]:
+        options.click()
+        with page.expect_download() as download:
+            menu.locator(f'[data-output="download"][data-hud="{value}"]').click()
+        assert download.value.suggested_filename.endswith(suffix)
+        assert download.value.path().read_bytes().startswith(b'\x89PNG')
+        assert not menu.is_visible()
+    page.evaluate("() => { navigator.clipboard.write = async () => { throw new Error('Denied') } }")
+    page.locator('#capture').click()
+    with page.expect_download() as download:
+        page.locator('#saveShot').click()
+    assert download.value.suggested_filename.endswith('1727.png')
 
 
 if __name__ == '__main__':

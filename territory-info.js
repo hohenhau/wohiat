@@ -1,6 +1,7 @@
 // Some source links denote shared palettes, unions or administrations.
 // A colour match alone does not establish a colonial relationship.
 const solidAffiliations = new Set([
+  'East Prussia',
   'Far Eastern SSR',
   'United Kingdom of Great Britain and Ireland',
   'Kingdom of Italy',
@@ -62,6 +63,8 @@ function territoryLabel(name, year) {
 
 function territoryStyle(name, year, date, islandOwner) {
   const displayName = territoryLabel(name, year)
+  if (name === 'Danzig' && (year < 1921 || year >= 1940))
+    return { displayName, colonyOf: null, color: mapColor('Germany', year, date) }
   const owner = affiliations[baseMapYear(date)]?.[name]
   let colonyOf = owner && !solidAffiliations.has(name) ? owner : null
   if (!owner && islandOwner && islandOwner !== name && offshoreColonies.has(name)) colonyOf = islandOwner
@@ -151,6 +154,10 @@ function territoryPeriod(area, date, store) {
 function mapSources(area, period, plan) {
   const sources = []
   const dates = new Set(plan.frames.map((frame) => baseMapYear(frame.date)))
+  const frontier =
+    [1920, 1930, 1938].includes(area.date) &&
+    ['Germany', 'Poland', 'East Prussia', 'Danzig'].includes(area.name)
+  if (frontier) dates.add(1930)
   for (const date of dates) {
     const file = 'world_' + (date < 0 ? 'bc' + -date : date) + '.geojson'
     sources.push([
@@ -158,6 +165,19 @@ function mapSources(area, period, plan) {
       'https://github.com/aourednik/historical-basemaps/blob/master/geojson/' + file,
     ])
   }
+  if (area.evidence?.homeland) {
+    sources.push([
+      'Native Land Digital · Interpreting territory maps',
+      'https://native-land.ca/about/what-we-map',
+    ])
+    if (area.name === 'Osage')
+      sources.push([
+        'National Park Service · Osage settlement and hunting areas',
+        'https://www.nps.gov/parkhistory/online_books/buff/cultural_affiliation.pdf#page=76',
+      ])
+  }
+  if (frontier) sources.push(dateReferences.eastPrussia, dateReferences.upperSilesia)
+  if (area.name === 'Danzig') sources.push(dateReferences.danzig)
   if (area.island || (area.date === 2012 && ['Sudan', 'South Sudan'].includes(area.name)))
     sources.push([
       'Natural Earth · Country boundaries',

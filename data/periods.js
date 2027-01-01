@@ -266,6 +266,22 @@ const colonialSuccessors = {
 const endOfControl = { Colombia: 1819, Mexico: 1821 }
 
 const dateReferences = {
+  eastPrussia: [
+    'Geographia Polonica · German borders and East Prussia',
+    'https://rcin.org.pl/Content/63180/PDF/WA51_82926_r2017-t90-no3_G-Polonica-Eberhardt.pdf#page=4',
+  ],
+  upperSilesia: [
+    'League of Nations · Upper Silesia partition map',
+    'https://deriv.nls.uk/dcn23/1946/8295/194682959.23.pdf#page=171',
+  ],
+  danzig: [
+    'US Holocaust Memorial Museum · Danzig',
+    'https://encyclopedia.ushmm.org/content/en/article/danzig',
+  ],
+  katowice: [
+    'Polish State Archives · 1922 handover',
+    'https://pamiecpolski.archiwa.gov.pl/akt-pamiatkowy-objecia-gornego-slaska-przez-rzad-rp/',
+  ],
   argentina: ['Office of the Historian · Argentina', 'https://history.state.gov/countries/argentina'],
   colombia: ['Office of the Historian · Colombia', 'https://history.state.gov/countries/colombia'],
   mexico: [

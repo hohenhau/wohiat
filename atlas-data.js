@@ -6,7 +6,7 @@ const atlasData = {
   geography: { svg: atlasSVG, rivers: riverData, plates, iceFields, earthImage, worldDepth, northDepth },
   territories: territoryStore(
     snapshotDates(),
-    snapshotRows,
+    (date) => homelandRows(snapshotRows(date), date),
     (date) => islandLinks[baseMapYear(date)] ?? {},
     (rows, date) => rhineRows(rows, date),
   ),

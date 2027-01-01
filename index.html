@@ -40,10 +40,22 @@
       </nav>
       <div class="actions">
         <button class="panel" title="Search atlas (/)" id="search"><i>search</i></button
-        ><button class="panel" id="share" title="Share view"><i>share</i></button
+        >
+        <div class="capture panel">
+          <button id="capture" title="Copy screenshot with HUD"><i>camera</i></button>
+          <button id="captureOptions" title="Screenshot options" aria-expanded="false" aria-controls="captureMenu"><i>down</i></button>
+          <div class="panel" id="captureMenu" role="group" aria-label="Screenshot options" hidden>
+            <button data-output="copy" data-hud="yes"><i>copy</i>Copy with HUD</button>
+            <button data-output="copy" data-hud="no"><i>copy</i>Copy without HUD</button>
+            <button data-output="download" data-hud="yes"><i>download</i>Download with HUD</button>
+            <button data-output="download" data-hud="no"><i>download</i>Download without HUD</button>
+          </div>
+        </div>
+        <button class="panel" id="share" title="Share view"><i>share</i></button
         ><button class="panel" title="About and sources" id="info"><i>info</i></button>
       </div>
     </header>
+    <div id="captureStatus" role="status" hidden></div>
     <aside class="panel">
       <button id="fold"><i>layers</i>Layers<i>up</i></button>
       <div id="layers"></div>
@@ -103,6 +115,7 @@
     <script src="data/modern.js"></script>
     <script src="data/sudan.js"></script>
     <script src="data/central.js"></script>
+    <script src="data/interwar.js"></script>
     <script src="data/neighbours.js"></script>
     <script src="data/civil-war.js"></script>
     <script src="data/fronts.js"></script>
@@ -119,6 +132,7 @@
     <script src="territories.js"></script>
     <script src="data/periods.js"></script>
     <script src="territory-info.js"></script>
+    <script src="data/homelands.js"></script>
     <script src="atlas-data.js"></script>
     <script src="spatial.js"></script>
     <script src="islands.js"></script>
@@ -138,5 +152,6 @@
     <script src="search.js"></script>
     <script src="views.js"></script>
     <script src="app.js"></script>
+    <script src="capture.js"></script>
   </body>
 </html>

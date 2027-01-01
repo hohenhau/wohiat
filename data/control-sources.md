@@ -2,6 +2,12 @@
 
 Diagonal hatching marks a selected military occupation or control area. The underlying state boundary is a geographic reference. These overlays do not assert sovereignty or recognition. The year refers to 1 January, so a change later in the year first appears on the following map. Other regions still use the nearest available historical basemaps and colour fades.
 
+## Upper Silesia and the Polish Corridor
+
+The 1920 and 1938 Historical Basemaps truncate southern East Prussia. WoHiAt uses the [1930 reference](https://github.com/aourednik/historical-basemaps/blob/master/geojson/world_1930.geojson) to align both sides of the German–Polish border in those frames and retain Danzig separately. East Prussia remained [part of Germany](https://rcin.org.pl/Content/63180/PDF/WA51_82926_r2017-t90-no3_G-Polonica-Eberhardt.pdf#page=4). The [Free City of Danzig](https://encyclopedia.ushmm.org/content/en/article/danzig) had its own status.
+
+The plebiscite perimeter and partition line are approximate readings of the [League of Nations map on printed page 165](https://deriv.nls.uk/dcn23/1946/8295/194682959.23.pdf#page=171). The January 1921 and 1922 views show [Inter-Allied administration](https://digitallibrary.un.org/record/858224/files/A_C.4_351-EN.pdf#page=27). The [handover in 1922](https://pamiecpolski.archiwa.gov.pl/akt-pamiatkowy-objecia-gornego-slaska-przez-rzad-rp/) first appears on the 1 January 1923 view. The earlier postwar reference is schematic. The reconstruction omits village-level adjustments.
+
 ## Ukraine
 
 Contains information from VIINA, which is made available here under the [Open Database License (ODbL) v1.0](https://opendatacommons.org/licenses/odbl/1-0/). The separate derived database in [ukraine.js](ukraine.js) is offered under the same licence. Individual contents are available under the [Database Contents License](https://opendatacommons.org/licenses/dbcl/1-0/).

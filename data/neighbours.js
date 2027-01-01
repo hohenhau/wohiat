@@ -1397,7 +1397,7 @@ const neighbourColors = {
   "Danube Bulgars": "#d4973f",
   "Duchy of Benevento": "#b95d43",
   "East Germany": "#b85d86",
-  "East Prussia": "#d4973f",
+  "Danzig": "#d4973f",
   "Emirate of Córdoba": "#419768",
   "Emirate of Tiflis": "#369e96",
   "Enawenê-nawê": "#8cb158",

@@ -52,7 +52,6 @@ const politicalChanges = [
   { zone: 'Rome', start: -27, end: 300, label: 'Roman Empire', color: '#ff785e' },
   { zone: 'Italy', start: 1923, end: 1944, label: 'Fascist Italy', color: '#596d3f' },
   { zone: 'Germany', start: 1933, end: 1946, label: 'Nazi Germany', color: '#5e6379' },
-  { zone: 'East Prussia', start: 1933, end: 1945, label: 'East Prussia', color: '#5e6379' },
 ]
 function appearance(zone, v, base) {
   const key = polityKey(zone)

@@ -8,7 +8,7 @@ os.chdir(Path(__file__).resolve().parents[1])
 # Use the same owners and corrected geometry as the browser.
 source = """
 const fs=require('fs'),vm=require('vm')
-const data=vm.runInNewContext(['data/boundaries','data/central','data/affiliations','temporal']
+const data=vm.runInNewContext(['data/boundaries','data/central','data/interwar','data/affiliations','temporal']
 .map(f=>fs.readFileSync(f+'.js','utf8')).join('\\n')+
 ';[Object.keys(boundaries).map(Number).map(y=>snapshotRows(y).map(([name,,,parts])=>{const t=Territory.forRegion(name,y);return [t.id,t.color,parts]})),Object.fromEntries(powerColors),palette]')
 console.log(JSON.stringify(data))

@@ -17,6 +17,7 @@ const {
     'morph',
     'data/boundaries',
     'data/modern',
+    'data/interwar',
     'data/sudan',
     'data/affiliations',
     'data/neighbours',
@@ -96,4 +97,15 @@ test('a sparse base map cannot extend Spanish colonial stripes into the 1830s', 
     assert.equal(territoryStyle(region, end + 1, 1815).colonyOf, null)
     assert.equal(card(region, 1834).displayName, successor)
   }
+})
+
+test('East Prussia uses the German regime palette without colonial stripes', () => {
+  for (const year of [1922, 1925, 1927, 1932, 1933, 1939]) {
+    const east = card('East Prussia', year)
+    assert.equal(east.color, card('Germany', year).color)
+    assert.equal(east.colonyOf, null)
+    assert.notEqual(east.color, card('Danzig', year).color)
+    assert.ok(east.links.maps.some(([, url]) => url.endsWith('world_1930.geojson')))
+  }
+  assert.notEqual(card('East Prussia', 1932).color, card('East Prussia', 1933).color)
 })

@@ -10,6 +10,10 @@ Open **index.html** in a browser with WebGL 2. Everything loads locally, includi
 
 Choose **Share view** next to Search. A hosted copy offers a link. The local file offers a portable code that leaves out your file path. Paste a code or link into **Share view** on another copy and choose **Open view**. This restores the epoch, date, time scale, centre, zoom, layers and selected biography or campaign. The view uses the receiving copy’s data. It does not include edits or a historical data revision.
 
+## Capture the current view
+
+Click the camera to copy a PNG with the heads-up display (HUD). The adjacent arrow offers clipboard and download actions, each with or without the HUD. Map labels, people and rivers follow the current layer settings. The HUD includes the timeline and any open detail card. If the browser denies clipboard access, the same PNG is available to download. Capture happens locally at the display canvas resolution.
+
 ## Physical map
 
 The default map is a layered SVG. **Terrain** starts off. Enable it to add relief to plain land, sea and lakes. **Satellite** switches to the photographic alternative. The **Borders** switch controls political colours, control zones and outlines independently of **Terrain** and **Satellite**. Geological reconstructions older than 100,000 BP use the separate plate model.
@@ -38,9 +42,13 @@ When a date has no owner, the build checks whether the adjacent maps agree withi
 
 The dated group rules supplement gaps in the Mediterranean. Selected transfers override the colour fade using 1 January of the selected year. References include the [Spanish Army Museum on Menorca](https://ejercito.defensa.gob.es/museo/HECHOS_HISTORICOS/HECHOS_HISTORICOS/02.05_FEBRERO._LA_TOMA_DE_MENORCA.html), [French rule on Menorca](https://menorca.es/en/Dominacion_Francesa/12655), [the Corsican Republic](https://www.mountvernon.org/library/digitalhistory/digital-encyclopedia/article/corsican-republic-and-pasquale-paoli), [the Anglo-Corsican Kingdom](https://www.assemblee-nationale.fr/15/pdf/rapports/r1137-t1.pdf#page=213) and [the Order of St John on Malta](https://judiciary.mt/en/history/). Other changes follow the available maps.
 
+## Reading historical boundaries
+
+Some of the 1530–1800 maps give Indigenous homelands in North America the same precision code as surveyed boundaries. For selected records in `data/homelands.js`, WoHiAt preserves the source geometry and shows the approximate extent with feathered edges. These areas could overlap or shift. Uncoloured areas can reflect gaps in documentation. See [Native Land Digital on interpreting territory maps](https://native-land.ca/about/what-we-map).
+
 ## Political colours
 
-Known colonies use diagonal stripes in the governing power’s colour and a lighter tint. Military occupation uses finer, darker lines in the opposite direction. Colonies retain their own outlines, labels and click targets. The dated links in `data/affiliations.js` come from Historical Basemaps’ SUBJECTO field and selected corrections for missing or inconsistent ties. Coverage of colonies, protectorates and dependencies varies by map. Colour changes between source dates are illustrative. To regenerate, run `python3 scripts/affiliations.py /path/to/source-folder` with the same years.json and history directory as the boundary build.
+Both stripe patterns are anchored to longitude and latitude so they move with the globe. Known colonies use diagonal stripes in the governing power’s colour and a lighter tint. Military occupation uses finer, darker lines in the opposite direction. Colonies retain their own outlines, labels and click targets. The dated links in `data/affiliations.js` come from Historical Basemaps’ SUBJECTO field and selected corrections for missing or inconsistent ties. Coverage of colonies, protectorates and dependencies varies by map. Colour changes between source dates are illustrative. To regenerate, run `python3 scripts/affiliations.py /path/to/source-folder` with the same years.json and history directory as the boundary build.
 
 The Russian mainland retains a single fill through the [1917 revolution](https://history.state.gov/countries/russia). The atlas uses Russia for the transitional year, Soviet Russia for 1918–1921, and USSR from [the union’s formation in 1922](https://www.history.com/this-day-in-history/december-30/ussr-established). This simplifies the civil war. The 1920 source contains an additional mainland polygon identical to the 1938 geometry. The renderer excludes this duplicate and treats the 1930 continental records labelled White Russia as the USSR. The separate 1920 White Russia region remains distinct.
 
@@ -68,6 +76,10 @@ The Human Epoch uses modern terrain. All political transitions use complementary
 ### South Sudan
 
 [South Sudan became independent on 9 July 2011 and joined the UN on 14 July](https://www.un.org/en/about-us/member-states/south-sudan). The 1 January 2011 map still shows a united Sudan. A derived frame from 1 January 2012 splits the 2010 outline along the [Natural Earth](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-countries/) boundary. The line is approximate, particularly around [disputed Abyei](https://www.un.org/en/node/230751). The other countries and island affiliations retain their 2010 reference data. To regenerate this frame, run `python3 scripts/sudan.py countries.json` with the same Natural Earth input used for island affiliations.
+
+### Interwar Germany and Poland
+
+East Prussia retains its local label and shares Germany’s colour. The Polish Corridor separates it from the rest of Germany. The viewer uses one shared frontier across the 1920, 1930 and 1938 reference maps. The 1921 and 1922 January views show the area under Inter-Allied administration before the Upper Silesian handover. See [sources and geographic limitations](data/control-sources.md#upper-silesia-and-the-polish-corridor). Regenerate with `python3 scripts/interwar.py` before rebuilding the fronts and neighbour colours.
 
 ### Annual control and occupations
 
