@@ -131,6 +131,7 @@ test('search uses the current observation when available and a valid destination
   const darwin = features.find((f) => f.name === 'Charles Darwin')
   assert.equal(destination(darwin, 1832).date, 1832)
   assert.equal(destination(darwin, 100).date, 1842)
+  assert.equal(destination(darwin, 100).level, undefined)
   for (const f of features) {
     for (const year of [-10000, 2026]) {
       const target = destination(f, year)

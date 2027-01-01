@@ -8,7 +8,7 @@ function featureDestination(feature, current) {
         feature.stops[Math.floor(feature.stops.length / 2)].point.startTime)
       : feature.startTime
   const center = feature.anchor(date)
-  if (route) return { date, center, magnification: 1, level: 1 }
+  if (route) return { date, center, magnification: 1 }
   if (feature.layer === 'cities') return { date, center, magnification: 5 }
   const magnification =
     feature.shape === 'area'
@@ -109,15 +109,24 @@ function openSearch() {
       (a, b) => Math.abs(a - configs.human.value) - Math.abs(b - configs.human.value),
     )) {
       for (let [sourceName, , p] of atlasData.territories.readRows(t)) {
-        const n = sourceName === 'USSR' ? appearance(sourceName, t, '#000000').label : sourceName
-        if (seen.has(n) || !(q ? n.toLowerCase().includes(q) : n === 'Roman Empire')) continue
+        const n = territoryLabel(sourceName, t)
+        const matchesQuery =
+          n.toLowerCase().includes(q) || (n === 'Kingdom of Kongo' && 'kingdom of congo'.includes(q))
+        if (seen.has(n) || !(q ? matchesQuery : n === 'Roman Empire')) continue
         seen.add(n)
         const date = t === 1938 || t === 1945 ? t + 1 : t
         if (t === 2012 && (n === 'Sudan' || n === 'South Sudan')) {
           regionResult(n, Math.max(date, configs.human.value), [30, 12], 5, () =>
             regions.find((a) => a.name === sourceName),
           )
-        } else regionResult(n, date, p, 1.45, () => regions.find((a) => a.name === sourceName))
+        } else
+          regionResult(
+            n,
+            date,
+            p,
+            1.45,
+            () => regions.find((a) => a.name === sourceName) ?? regions.find((a) => a.displayName === n),
+          )
         if (seen.size === 30) return
       }
     }

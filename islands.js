@@ -85,8 +85,11 @@ function islandAreas(date, entries) {
     const parent = owners.get(polityKey(owner))
     const name = override || region.name
     const affiliation = override ? Territory.forRegion(owner, snapshot) : region.affiliation
+    const style = territoryStyle(name, shown, snapshot, owner)
     return {
       name,
+      date: snapshot,
+      colonyOf: parent?.colonyOf ?? style.colonyOf,
       affiliation,
       path,
       island: true,
@@ -110,7 +113,7 @@ function paintIslands(islands) {
   stage.globalCompositeOperation = 'source-over'
   for (const area of islands) {
     stage.globalAlpha = territoryOpacity(area)
-    stage.fillStyle = area.color
+    stage.fillStyle = territoryFill(stage, area)
     stage.fill(area.path, 'evenodd')
   }
   stage.restore()

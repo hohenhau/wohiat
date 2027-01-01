@@ -542,6 +542,21 @@ form button {
     bottom: calc(var(--bottom) + 43px);
   }
 }
+.route-key span:not(:first-child, :last-child) {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.route-key {
+  position: relative;
+  padding: 10px 0 0;
+  background: var(--route) no-repeat top / 100% 4px;
+  margin: 12px 0 9px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 .life-stops {
   position: relative;
   max-height: 24vh;
@@ -561,7 +576,7 @@ form button {
 }
 .life-stop span {
   font-variant-numeric: tabular-nums;
-  color: var(--person);
+  color: var(--stop);
   min-width: 36px;
 }
 .life-stop:before,
@@ -587,7 +602,7 @@ form button {
   height: 7px;
   border-radius: 50%;
   border: 0;
-  background: var(--person);
+  background: var(--stop);
 }
 .life-stop.later:before {
   border-left-style: dashed;
@@ -600,7 +615,7 @@ form button {
   color: var(--person);
 }
 .life-stop[aria-current='step']:after {
-  background: var(--person);
+  background: var(--stop);
 }
 #detail:has(.life-stops) {
   padding: 16px;
@@ -777,4 +792,44 @@ aside {
   .actions button {
     padding: 0 9px;
   }
+}
+
+#detail > small {
+  display: block;
+  padding-right: 22px;
+}
+.map-source {
+  width: 100%;
+  margin-top: 16px;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  justify-content: flex-start;
+  font-size: 12px;
+  color: #b5c5d6;
+}
+.map-source strong {
+  margin-left: auto;
+  color: var(--accent);
+  font-weight: 500;
+}
+.map-source svg {
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+}
+.map-references h3 {
+  margin: 18px 0 6px;
+  color: var(--accent);
+  font-size: 14px;
+}
+.map-references p {
+  font-size: 13px;
+}
+.map-references a {
+  display: block;
+  padding: 6px 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 14px;
 }

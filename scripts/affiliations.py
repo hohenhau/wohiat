@@ -68,6 +68,10 @@ for row in json.loads((root/'years.json').read_text())['years']:
         for start, end, owner, names in rules:
             if start <= year <= end and name in names.split('|'):
                 links[name] = owner
+    # These Lower Congo polygons depict Kongo around Mbanza Kongo.
+    # The source's French dependency is inconsistent with that location.
+    if year in (1878, 1880):
+        links.pop('Congo', None)
     if year==1715:
         links.pop('Hindu kingdoms', None)
     if year >= 1997:

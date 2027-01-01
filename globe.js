@@ -11,7 +11,7 @@ let mode = 'human',
   r,
   dpr
 let layers = {
-  terrain: true,
+  terrain: false,
   rivers: true,
   metro: false,
   canals: false,
@@ -351,14 +351,15 @@ function draw() {
       }
       if (z < 0.17) continue
       let city = f.layer === 'cities'
-      ctx.fillStyle = color
+      const markerColor = f === selectedLife ? routeColor(f, f.stopIndex(year)) : color
+      ctx.fillStyle = markerColor
       ctx.strokeStyle = '#201c17'
       ctx.lineWidth = 1.3
       ctx.beginPath()
       ctx.arc(x, y, city ? 3.5 : 6, 0, Math.PI * 2)
       ctx.stroke()
       if (f.location(year).status === 'last known') {
-        ctx.strokeStyle = color
+        ctx.strokeStyle = markerColor
         ctx.stroke()
       } else ctx.fill()
       if (!city) {

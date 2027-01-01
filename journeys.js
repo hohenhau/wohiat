@@ -65,6 +65,43 @@ function visibleLegs(f, year, selected = false) {
     .map((leg) => ({ ...leg, future: leg.index > index }))
 }
 
+// Sample the colour along the spline in travel order. Length is accumulated
+// across transfers so a change of transport never resets the gradient.
+const routeRuns = new WeakMap()
+function coloredRuns(life) {
+  if (routeRuns.has(life)) return routeRuns.get(life)
+  const result = new Map()
+  for (let i = 1; i < life.stops.length; i++) {
+    const legs = lifeLegs(life).filter((leg) => leg.index === i)
+    let total = 0
+    const sections = legs.map(({ geometry }) => {
+      const points = geometry.coordinates
+      const distances = [total]
+      for (let j = 1; j < points.length; j++) {
+        total += d3.geoDistance(points[j - 1], points[j])
+        distances.push(total)
+      }
+      return { geometry, points, distances }
+    })
+    for (const { geometry, points, distances } of sections) {
+      const runs = []
+      let first = 0
+      for (let j = 1; j < points.length; j++) {
+        if (j < points.length - 1 && distances[j] - distances[first] < total / 32) continue
+        const progress = (distances[first] + distances[j]) / (2 * total || 1)
+        runs.push({
+          color: routeColor(life, i - 1 + progress),
+          line: { type: 'LineString', coordinates: points.slice(first, j + 1) },
+        })
+        first = j
+      }
+      result.set(geometry, runs)
+    }
+  }
+  routeRuns.set(life, result)
+  return result
+}
+
 // Both route types use the same projected shoreline as the political layer.
 // Even-odd inverse clipping also handles islands and holes at the horizon.
 function clipSurface(ink, mode) {
@@ -95,8 +132,19 @@ function drawLife(f, color) {
       ctx.lineWidth = future ? 5 : 4.5
       ctx.stroke(path)
       ctx.lineWidth = future ? 3 : 2.5
-      ctx.strokeStyle = color
-      ctx.stroke(path)
+      if (!selected) {
+        ctx.strokeStyle = color
+        ctx.stroke(path)
+        continue
+      }
+      let distance = 0
+      for (const { line, color: shade } of coloredRuns(f).get(geometry)) {
+        ctx.strokeStyle = shade
+        ctx.lineDashOffset = distance
+        ctx.stroke(projectedPath(line))
+        if (future) distance += trace.measure(line)
+      }
+      ctx.lineDashOffset = 0
     }
     ctx.restore()
   }
@@ -107,8 +155,9 @@ function drawLife(f, color) {
     if (z <= 0) return
     ctx.beginPath()
     ctx.arc(x, y, 3.5, 0, Math.PI * 2)
-    ctx.fillStyle = i < current ? color : '#202031'
-    ctx.strokeStyle = '#f0e9ff'
+    const shade = selected ? routeColor(f, i) : color
+    ctx.fillStyle = i < current ? shade : '#202031'
+    ctx.strokeStyle = selected ? shade : '#f0e9ff'
     ctx.lineWidth = 1.3
     ctx.fill()
     ctx.stroke()

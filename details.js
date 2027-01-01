@@ -15,11 +15,14 @@ function closeDetails(redrawMap = true) {
   selectedRecord = null
   detail.hidden = true
   if (redraw) markSelectedPerson()
-  if (redraw && redrawMap) draw()
+  if (redraw && redrawMap) {
+    draw()
+    timeline()
+  }
 }
 function inspect(title, kind, note, keepPlaying = false) {
   if (!keepPlaying) stopPlayback()
-  selectedLife = null
+  if (selectedLife) closeDetails()
   selectedRecord = null
   markSelectedPerson()
   detail.scrollTop = 0
@@ -184,11 +187,23 @@ function showFeature(f) {
   selectedLife = f
   markSelectedPerson()
   detail.style.setProperty('--person', personColor(f))
+  const key = document.createElement('div')
+  key.className = 'route-key'
+  key.style.setProperty('--route', 'linear-gradient(to right,' + routePalette.join(',') + ')')
+  for (const i of new Set([0, Math.floor((f.stops.length - 1) / 2), f.stops.length - 1])) {
+    const tick = document.createElement('span')
+    tick.textContent = periodYear(f.stops[i].point.startTime)
+    if (i > 0 && i < f.stops.length - 1) tick.style.left = (i / (f.stops.length - 1)) * 100 + '%'
+    tick.style.color = routeColor(f, i)
+    key.append(tick)
+  }
+  detail.append(key)
   const list = document.createElement('div')
   list.className = 'life-stops'
-  for (const { point, label } of f.stops) {
+  for (const [i, { point, label }] of f.stops.entries()) {
     const button = document.createElement('button')
     button.className = 'life-stop'
+    button.style.setProperty('--stop', routeColor(f, i))
     const date = document.createElement('span')
     date.textContent = point.startTime < 0 ? -point.startTime + ' BCE' : point.startTime
     button.append(date, label)
@@ -202,6 +217,7 @@ function showFeature(f) {
   detail.append(list)
   refreshLife()
   draw()
+  timeline()
 }
 function showArea(a) {
   if (!a) return
@@ -216,43 +232,133 @@ function showArea(a) {
     )
     return
   }
-  if (a.note)
-    return inspect(
+  if (a.note) {
+    const period = historicalPeriods[a.displayName]
+      ? territoryPeriod(a, year, atlasData.territories)
+      : { range: '1 January ' + a.date, sources: [] }
+    inspect(
       a.displayName,
-      '1 January ' + a.date + ' · ' + (a.occupied ? 'Military control' : 'Administration'),
+      period.range + ' · ' + (a.occupied ? 'Military control' : 'Administration'),
       a.note,
     )
+    sourceField(
+      {
+        maps: [['WoHiAt · Annual control maps', 'data/control-sources.md']],
+        dates: period.sources.map((key) => dateReferences[key]),
+      },
+      a,
+      period,
+    )
+    return
+  }
 
-  if (a.name === 'South Sudan' || (a.name === 'Sudan' && year >= 2010)) {
-    const current =
-      year < 2012
-        ? 'The 1 January map still shows a united Sudan. '
-        : 'The boundary is approximate. The status of Abyei remains disputed. '
-    return inspect(
-      a.displayName,
-      '1 January ' + format(year) + ' · Political boundary',
-      'South Sudan became independent on 9 July 2011 and joined the United Nations on 14 July. ' +
-        current +
-        'WoHiAt shows the split from 1 January 2012.',
+  const plan = transitionPlan(shown)
+  const period = territoryPeriod(a, year, atlasData.territories)
+  const sources = mapSources(a, period, plan)
+  const notes = []
+  if (period.milestone) notes.push(period.milestone)
+  if (colonialSuccessors[a.name] === a.displayName) {
+    notes.push(
+      'Approximate extent. The ' +
+        periodYear(a.date) +
+        ' outline for ' +
+        a.name +
+        ' may include land held by several successor states.',
     )
   }
-  inspect(
-    a.displayName,
-    boundaryCaption(),
-    (polityKey(a.name) === 'Rome'
-      ? 'Julius Caesar was assassinated in 44 BCE. The atlas marks the start of imperial rule in 27 BCE, when the Senate gave Octavian the title Augustus. '
-      : '') +
-      (a.island
-        ? (a.estimated ? 'Estimated island affiliation · ' : 'Island affiliation · ') +
-          a.affiliation.id +
-          '. '
-        : (a.evidence?.source || 'Historical Basemaps') + ' · ') +
-      (a.disputed ? 'Disputed boundary. Other claims may overlap. ' : '') +
-      (a.precision < 3
-        ? 'Approximate extent. The colour fades where the boundary is uncertain.'
-        : 'Generalized outline.') +
-      ' The selected year is ' +
-      format(year) +
-      '.',
-  )
+  if (a.colonyOf) notes.push('Colonial administration · ' + a.colonyOf)
+  else if (a.island)
+    notes.push((a.estimated ? 'Estimated affiliation · ' : 'Island affiliation · ') + a.affiliation.id)
+  if (a.disputed) notes.push('Disputed boundary. Other claims may overlap.')
+  if (a.precision < 3) notes.push('Approximate extent with uncertain boundaries.')
+  if (a.name === 'South Sudan' || (a.name === 'Sudan' && year >= 2010))
+    notes.push(
+      'South Sudan became independent on 9 July 2011 and joined the United Nations on 14 July. WoHiAt shows the split from 1 January 2012. The status of Abyei remains disputed.',
+    )
+  if (a.name === 'Kingdom of Kongo')
+    notes.push(
+      'This kingdom centred on Mbanza Kongo is distinct from the later French and Belgian colonies.',
+    )
+  if (a.displayName === 'Roman Empire')
+    notes.push('The end date refers to the western empire. The eastern empire continued until 1453.')
+  inspect(a.displayName, (period.coverage ? 'Map coverage · ' : '') + period.range, notes.join(' · '))
+  if (!notes.length) detail.querySelector('p').hidden = true
+  sourceField(sources, a, period)
+}
+
+function sourceField(sources, area, period) {
+  const button = document.createElement('button')
+  button.className = 'map-source'
+  button.type = 'button'
+  button.innerHTML = '<span>Source</span><strong></strong>' + icon('right')
+  button.querySelector('strong').textContent = area.note
+    ? 'Control maps'
+    : area.island
+      ? 'Island affiliations'
+      : 'Historical Basemaps'
+  detail.append(button)
+  button.onclick = () => {
+    modal('<div class="map-references"></div>')
+    const panel = $('.map-references')
+    function add(tag, text) {
+      const el = document.createElement(tag)
+      el.textContent = text
+      panel.append(el)
+      return el
+    }
+    function link([title, url]) {
+      const el = add('a', title + ' ↗')
+      el.href = url
+      el.target = '_blank'
+      el.rel = 'noopener noreferrer'
+    }
+    add('h2', area.displayName)
+    add('h3', 'Map sources · ' + periodYear(year))
+    if (area.note)
+      add(
+        'p',
+        'The annual overlay shows estimated control on 1 January. The accompanying notes list the sources for each reconstruction.',
+      )
+    else
+      add(
+        'p',
+        'André Ourednik and contributors · Historical Basemaps · GPL-3.0. ' +
+          (sources.maps.filter(([title]) => title.startsWith('Historical Basemaps')).length > 1
+            ? 'The display blends the two dated maps. '
+            : '') +
+          'WoHiAt simplifies the outlines and aligns them with the coastline.',
+      )
+    sources.maps.forEach(link)
+    if (area.island)
+      add(
+        'p',
+        area.estimated
+          ? 'The island’s affiliation is inferred from nearby geography or surrounding dates.'
+          : 'WoHiAt matches land outlines to dated territories using its island affiliation table.',
+      )
+    if (area.colonyOf)
+      add(
+        'p',
+        'The stripes use the colour of ' +
+          area.colonyOf +
+          '. WoHiAt combines the source’s dependency records with dated editorial corrections.',
+      )
+    if (area.name === 'Kingdom of Kongo')
+      add('p', 'WoHiAt corrects the French affiliation in the 1878 and 1880 records for this kingdom.')
+    if (area.note && !sources.dates.length) return
+    add('h3', (period.coverage ? 'Map coverage' : 'Period') + ' · ' + period.range)
+    if (period.coverage)
+      add(
+        'p',
+        'These are the available consecutive map records for this name. The founding and end dates are unverified.',
+      )
+    else {
+      if (period.sources.includes('factbook'))
+        add(
+          'p',
+          'The start year follows a state formation, independence or constitutional milestone. Earlier states may have used the same name.',
+        )
+      sources.dates.forEach(link)
+    }
+  }
 }

@@ -187,7 +187,6 @@ const affiliations = {
     "Mozambique": "Portugal",
     "Cape Colony": "United Kingdom",
     "Angola (Portugal)": "Portugal",
-    "Congo": "France",
     "Algeria (FR)": "France",
     "Gold Coast (GB)": "United Kingdom",
     "Sierra Leone": "United Kingdom",
@@ -216,7 +215,6 @@ const affiliations = {
     "Cape Colony": "United Kingdom",
     "Swaziland": "United Kingdom",
     "Angola (Portugal)": "Portugal",
-    "Congo": "France",
     "Algeria (FR)": "France",
     "Gold Coast (GB)": "United Kingdom",
     "Sierra Leone": "United Kingdom",
@@ -397,7 +395,6 @@ const affiliations = {
     "Turks and Caicos Islands": "United Kingdom"
   },
   "1930": {
-    "Far Eastern SSR": "USSR",
     "Hong Kong": "United Kingdom",
     "Fiji": "United Kingdom",
     "American Samoa": "United States",
@@ -409,6 +406,7 @@ const affiliations = {
     "Guadeloupe": "France",
     "Martinique": "France",
     "Barbados": "United Kingdom",
+    "Far Eastern SSR": "USSR",
     "French Indo-China": "France",
     "Rio De Oro": "Spain",
     "Spanish Sahara": "Spain",

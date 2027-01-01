@@ -19,7 +19,12 @@ def check(page):
         page.get_by_label('Search atlas', exact=True).fill(term)
         page.locator('#results button').first.click()
 
+    assert not page.evaluate('layers.terrain')
+    scale = page.locator('#scale').inner_text()
     search('Charles Darwin')
+    assert page.locator('#scale').inner_text() == scale
+    assert page.locator('.route-key').is_visible()
+    assert page.locator('.life-stop').evaluate_all('els=>new Set(els.map(e=>e.style.getPropertyValue("--stop"))).size') > 2
     assert date() == 1842
     assert 'Charles Darwin' in page.locator('#timelinePeople').text_content()
     page.locator('.life-stop').filter(has_text='Rio de Janeiro').click()
@@ -29,9 +34,11 @@ def check(page):
     page.locator('#detail button').first.click()
 
     person = page.locator('#timelinePeople [data-person=darwin]')
+    scale = page.locator('#scale').inner_text()
     person.focus()
     page.keyboard.press('Enter')
     assert date() == 1833 and person.get_attribute('aria-pressed') == 'true'
+    assert page.locator('#scale').inner_text() == scale
     assert page.locator('#detail h2').text_content() == 'Charles Darwin'
     assert person.evaluate('el => el.style.getPropertyValue("--person") === personColor(selectedLife)')
     page.locator('#share').click()
@@ -102,6 +109,33 @@ def check(page):
             return islandHits.some(h=>h.name===owner && politicalInk.isPointInPath(
                 h.path,x*dpr,y*dpr,'evenodd'))
         })""", owner)
+
+    # Click inside Russia on the derived frame. The map and the state have different dates.
+    page.evaluate("switchTo('human',{date:2026,center:[68,58],magnification:4})")
+    page.mouse.click(*page.evaluate('[cx,cy]'))
+    assert page.locator('#detail h2').text_content() == 'Russia'
+    assert page.locator('#detail small').text_content() == '1991 – present'
+    page.locator('.map-source').click()
+    assert page.locator('.map-references a[href$="world_2010.geojson"]').is_visible()
+    assert page.locator('.map-references a[href*="un.org"]').is_visible()
+    page.locator('#close').click()
+
+    page.evaluate("switchTo('human',{date:1834,center:[-38,-15],magnification:1.55,level:5})")
+    marker = page.evaluate("() => {const {x,y}=hits.find(h=>h.f.id==='darwin');return {x,y}}")
+    page.mouse.click(marker['x'], marker['y'])
+    assert page.evaluate("selectedLife?.id === 'darwin' && config.level === 5")
+    assert page.locator('.route-key').is_visible()
+    page.locator('#detail button').first.click()
+
+    page.evaluate("switchTo('human',{date:1914,center:[79,20],magnification:5})")
+    page.mouse.click(*page.evaluate('[cx,cy]'))
+    assert page.locator('#detail h2').text_content() == 'British Raj'
+    assert 'United Kingdom' in page.locator('#detail p').text_content()
+    assert page.evaluate('''() => {
+        const area = regions.find(r => r.name === 'British Raj')
+        const pattern = territoryFill(stage, area)
+        return pattern instanceof CanvasPattern && pattern === territoryFill(stage, area)
+    }''')
 
     # Compare indexed culling against the projector near seams and poles.
     missed = page.evaluate("""() => {

@@ -236,7 +236,11 @@ function normalizeSnapshot(time) {
   if (time === 2012)
     return snapshotRows(baseMapYear(time)).flatMap((row) => (row[0] === 'Sudan' ? sudanSplit : [row]))
   const rows = boundaries[time].map((row) =>
-    row[0] === 'Burgandy' ? ['Burgundy', ...row.slice(1)] : row,
+    row[0] === 'Burgandy'
+      ? ['Burgundy', ...row.slice(1)]
+      : row[0] === 'Congo' && time <= 1900
+        ? ['Kingdom of Kongo', ...row.slice(1)]
+        : row,
   )
   if (
     [1994, 2000, 2010].includes(time) &&

@@ -242,8 +242,7 @@ function regionPaths(records, date) {
   const visible = cached || joined ? null : visibleRecords(records)
   for (const record of records) {
     const { name, precision, point, parts, independent } = record
-    const color = mapColor(name, shown, date)
-    const displayName = appearance(name, shown, zoneColor(name)).label
+    const { color, displayName, colonyOf } = territoryStyle(name, shown, date)
     const rings = cached
       ? null
       : joined
@@ -259,6 +258,8 @@ function regionPaths(records, date) {
     entries.push({
       name,
       displayName,
+      colonyOf,
+      date,
       point,
       rings,
       color,
@@ -361,7 +362,7 @@ function drawTerritories() {
       }
       for (const a of group) {
         ink.globalAlpha = territoryOpacity(a)
-        ink.fillStyle = a.color
+        ink.fillStyle = territoryFill(ink, a)
         ink.fill(a.path, 'evenodd')
       }
       if (ink === haze) featherFill(precision)
@@ -399,4 +400,30 @@ function drawTerritories() {
   c.fill(lakePath, 'evenodd')
   c.globalCompositeOperation = 'source-over'
   politicalTexture.needsUpdate = true
+}
+
+// A repeating tile in screen pixels keeps the two bands equally legible at
+// every scale. Military control uses narrower, dark strokes in the other direction.
+const colonialTiles = new WeakMap()
+function territoryFill(ink, area) {
+  if (!area.colonyOf) return area.color
+  let cache = colonialTiles.get(ink)
+  if (!cache) colonialTiles.set(ink, (cache = new Map()))
+  if (cache.has(area.color)) return cache.get(area.color)
+  const tile = document.createElement('canvas')
+  const size = (tile.width = tile.height = 14)
+  const g = tile.getContext('2d')
+  g.fillStyle = area.color
+  g.fillRect(0, 0, size, size)
+  g.strokeStyle = mixColor(area.color, '#ffffff', 0.47)
+  g.lineWidth = 3.6
+  for (const x of [-size, 0, size]) {
+    g.moveTo(x - size, -size)
+    g.lineTo(x + 2 * size, 2 * size)
+  }
+  g.stroke()
+  const pattern = ink.createPattern(tile, 'repeat')
+  if (cache.size >= 64) cache.clear()
+  cache.set(area.color, pattern)
+  return pattern
 }

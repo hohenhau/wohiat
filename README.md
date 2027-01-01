@@ -12,7 +12,7 @@ Choose **Share view** next to Search. A hosted copy offers a link. The local fil
 
 ## Physical map
 
-The default map is a layered SVG. Turn off **Terrain** to see plain land and sea with lakes. **Satellite** switches to the photographic alternative. The **Borders** switch controls political colours, control zones and outlines independently of **Terrain** and **Satellite**. Geological reconstructions older than 100,000 BP use the separate plate model.
+The default map is a layered SVG. **Terrain** starts off. Enable it to add relief to plain land, sea and lakes. **Satellite** switches to the photographic alternative. The **Borders** switch controls political colours, control zones and outlines independently of **Terrain** and **Satellite**. Geological reconstructions older than 100,000 BP use the separate plate model.
 
 The SVG is embedded as text in `data/atlas.js` for offline use. On camera changes, vectors.js projects SVG rings with D3 Geo and draws them at viewport resolution using Canvas Path2D. WebGL samples these layers in screen coordinates. Zooming preserves sharp edges up to the detail of the source. Terrain includes elevation bands, deserts, tundra and glacier outlines. These are modern physical references, not reconstructed past environments. Small landforms and shallow boundaries are generalized.
 
@@ -40,9 +40,13 @@ The dated group rules supplement gaps in the Mediterranean. Selected transfers o
 
 ## Political colours
 
-Known colonies use the governing power’s colour while keeping their own outlines, labels and click targets. The dated links in `data/affiliations.js` come from Historical Basemaps’ SUBJECTO field and selected corrections for missing or inconsistent ties. Coverage of colonies, protectorates and dependencies varies by map. Colour changes between source dates are illustrative. To regenerate, run `python3 scripts/affiliations.py /path/to/source-folder` with the same years.json and history directory as the boundary build.
+Known colonies use diagonal stripes in the governing power’s colour and a lighter tint. Military occupation uses finer, darker lines in the opposite direction. Colonies retain their own outlines, labels and click targets. The dated links in `data/affiliations.js` come from Historical Basemaps’ SUBJECTO field and selected corrections for missing or inconsistent ties. Coverage of colonies, protectorates and dependencies varies by map. Colour changes between source dates are illustrative. To regenerate, run `python3 scripts/affiliations.py /path/to/source-folder` with the same years.json and history directory as the boundary build.
 
 The Russian mainland retains a single fill through the [1917 revolution](https://history.state.gov/countries/russia). The atlas uses Russia for the transitional year, Soviet Russia for 1918–1921, and USSR from [the union’s formation in 1922](https://www.history.com/this-day-in-history/december-30/ussr-established). This simplifies the civil war. The 1920 source contains an additional mainland polygon identical to the 1938 geometry. The renderer excludes this duplicate and treats the 1930 continental records labelled White Russia as the USSR. The separate 1920 White Russia region remains distinct.
+
+Select a territory to see its date range and open **Source** for the contributing map files and period references. The date range follows the identity shown on the card. Modern start years may represent independence, unification or a constitutional change. Where the dates are unverified, **Map coverage** gives the consecutive snapshots with that name. A single year means one observation. The period records live in `data/periods.js` and the display rules in `territory-info.js`.
+
+WoHiAt identifies the early maps’ Congo around Mbanza Kongo as the [Kingdom of Kongo](https://sahistory.org.za/article/kingdom-kongo-1390-1914). It drops the inconsistent French affiliation on the 1878 and 1880 records before blending them with the surrounding maps.
 
 ## Explore
 
@@ -184,7 +188,7 @@ In `campaigns.js`, `record` links dated Feature objects to parents, participants
 
 ### Journeys and infrastructure
 
-With **People** enabled, select a name above the ruler to centre the globe and open that life. Press Enter or Space on a focused name to do the same. Select it again to close the details. The current year stays fixed if the person was alive. Otherwise the viewer jumps to a residence or a middle stop. The same colour identifies the name, arcs, route and current position. Narrow screens can use a second row. Closely spaced observations merge visually at broad time scales. Search for a person and choose a dated stop in the detail panel to see individual observations.
+With **People** enabled, select a name above the ruler to centre the globe and open that life. Press Enter or Space on a focused name to do the same. Select it again to close the details. The current year stays fixed if the person was alive. Otherwise the viewer jumps to a residence or a middle stop. Selecting a person preserves the ruler increment. Unselected people each have their own colour. The selected route runs from blue to coral in stop order. Match each stop to its colour on the time ruler and in the dated list. The palette gives each stop an equal share of the gradient so short journeys remain distinguishable. The ruler spaces the colours by date. Narrow screens can use a second row. Closely spaced observations merge visually at broad time scales. Search for a person and choose a dated stop in the detail panel to see individual observations.
 
 The atlas currently includes Darwin, Einstein, Leonardo da Vinci and Alexander the Great. `data/people.js` stores illustrative land and sea waypoints between each pair of milestones. They are cartographic guides, including inferred port transfers. Only dated stops are biographical observations. The renderer projects cubic Hermite splines around the date line and clips strokes against the physical shoreline and lakes. Run `python3 scripts/check-routes.py` from the repository with Shapely 2 and Node after changing the coastline or travel data. The check compares sampled routes to the modern atlas, including for ancient journeys.
 

@@ -107,9 +107,9 @@ function drawLives(g, spans, width, height) {
     }
   }
   g.lineWidth = 1.15
-  for (const { points, life } of spans) {
-    g.fillStyle = g.strokeStyle = personColor(life)
-    g.globalAlpha = 0.55
+  for (const { points, life, gradient } of spans) {
+    g.fillStyle = g.strokeStyle = gradient ?? personColor(life)
+    g.globalAlpha = gradient ? 1 : 0.55
     g.beginPath()
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1],
@@ -208,6 +208,18 @@ function timeline() {
   g.clearRect(0, 0, width, height)
   const accent = getComputedStyle(ruler).getPropertyValue('--accent').trim()
   const lives = mode === 'human' && layers.people ? lifeSpans(atlasData.people, scale) : []
+  for (const span of lives) {
+    const life = span.life
+    if (life !== selectedLife || life.stops.length < 2) continue
+    const start = scale.x(life.startTime)
+    const end = scale.x(life.stops.at(-1).point.startTime)
+    if (end <= start) continue
+    const gradient = g.createLinearGradient(start, 0, end, 0)
+    life.stops.forEach(({ point }, i) =>
+      gradient.addColorStop((scale.x(point.startTime) - start) / (end - start), routeColor(life, i)),
+    )
+    span.gradient = gradient
+  }
   const dates = new Set()
   if (mode === 'human') {
     const threshold = eventThreshold(zoom, scale.step)
@@ -253,7 +265,6 @@ function renderLifeButtons(labels, width, height) {
         stopPlayback()
         if (selectedLife === life) return closeDetails()
         const target = featureDestination(life, year)
-        if (config.steps[config.level] > 10) config.level = target.level
         ;[lon, lat] = target.center
         zoom = Math.min(zoom, 4)
         change(target.date)
