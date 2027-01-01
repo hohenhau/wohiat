@@ -14,12 +14,14 @@ function closeDetails(redrawMap = true) {
   selectedLife = null
   selectedRecord = null
   detail.hidden = true
+  if (redraw) markSelectedPerson()
   if (redraw && redrawMap) draw()
 }
 function inspect(title, kind, note, keepPlaying = false) {
   if (!keepPlaying) stopPlayback()
   selectedLife = null
   selectedRecord = null
+  markSelectedPerson()
   detail.scrollTop = 0
   detail.hidden = false
   detail.innerHTML =
@@ -180,6 +182,8 @@ function showFeature(f) {
   inspect(f.name, f.kind + ' · ' + range, f.note)
   if (f.shape !== 'route') return
   selectedLife = f
+  markSelectedPerson()
+  detail.style.setProperty('--person', personColor(f))
   const list = document.createElement('div')
   list.className = 'life-stops'
   for (const { point, label } of f.stops) {
@@ -229,7 +233,8 @@ function showArea(a) {
         ? (a.estimated ? 'Estimated island affiliation · ' : 'Island affiliation · ') +
           a.affiliation.id +
           '. '
-        : 'Historical Basemaps · ') +
+        : (a.evidence?.source || 'Historical Basemaps') + ' · ') +
+      (a.disputed ? 'Disputed boundary. Other claims may overlap. ' : '') +
       (a.precision < 3
         ? 'Approximate extent. The colour fades where the boundary is uncertain.'
         : 'Generalized outline.') +

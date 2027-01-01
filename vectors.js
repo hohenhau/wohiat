@@ -27,7 +27,7 @@ function sphericalRing(points) {
   return [ring]
 }
 function parseAtlas() {
-  const svg = new DOMParser().parseFromString(atlasSVG, 'image/svg+xml')
+  const svg = new DOMParser().parseFromString(atlasData.geography.svg, 'image/svg+xml')
   const width = svg.documentElement.viewBox.baseVal.width
   function geometry(node) {
     const coordinates = node
@@ -190,12 +190,24 @@ function politicalGeometry(parts) {
     })
   return politicalShapes.get(parts)
 }
-// The renderer needs the source rings directly. Expanding every coordinate
-// into a dated Region is only necessary for model queries.
-const renderRows = new Map()
-function renderSnapshot(date) {
-  if (!renderRows.has(date)) renderRows.set(date, rhineRows(snapshotRows(date), date))
-  return renderRows.get(date)
+const regionGrids = new WeakMap()
+function visibleRecords(records) {
+  const bounds = viewBounds(
+    lon,
+    lat,
+    r,
+    cx,
+    Math.max(cy, innerHeight - cy),
+    Math.max(160, joinLimit * 2),
+  )
+  if (!bounds) return null
+  if (!regionGrids.has(records)) {
+    regionGrids.set(
+      records,
+      new RegionGrid(records, (record) => d3.geoBounds(politicalGeometry(record.parts))),
+    )
+  }
+  return regionGrids.get(records).query(bounds)
 }
 // Retain the joined geometry in geographic coordinates with a 160px gutter.
 // Only reuse it while the whole viewport stays inside that footprint and
@@ -227,31 +239,38 @@ function regionPaths(records, date) {
   const cached = framePaths.get(records)
   const joined = !cached && panGeometry(records)
   const entries = []
-  for (const [
-    name,
-    precision,
-    point,
-    parts,
-    alpha = 1,
-    primary = true,
-    successor,
-    fraction,
-  ] of records) {
-    const base = mapColor(name, shown, date)
-    const style = appearance(name, shown, zoneColor(name))
-    const color = successor ? mixColor(base, mapColor(successor, shown, date), fraction) : base
-    const displayName = successor && fraction >= 0.5 ? successor : style.label
+  const visible = cached || joined ? null : visibleRecords(records)
+  for (const record of records) {
+    const { name, precision, point, parts, independent } = record
+    const color = mapColor(name, shown, date)
+    const displayName = appearance(name, shown, zoneColor(name)).label
     const rings = cached
       ? null
       : joined
         ? reproject(joined[entries.length])
-        : projectRings(politicalGeometry(parts))
+        : visible && !visible.has(record)
+          ? []
+          : projectRings(politicalGeometry(parts))
     const culture =
       /hunter|gather|tribe|forest|paleo|mesolithic|neolithic|australian|pastoral|taiga|shellfish|finn[o]|pampas|plain bison|cereal farmers/i.test(
         name,
       )
     const major = polityKey(name) === 'Rome' || /Roman Empire|Parthian Empire|^Han$/.test(name)
-    entries.push({ name, displayName, point, rings, color, culture, major, precision, alpha, primary })
+    entries.push({
+      name,
+      displayName,
+      point,
+      rings,
+      color,
+      culture,
+      major,
+      precision,
+      independent,
+      disputed: record.disputed,
+      evidence: record.evidence,
+      alpha: 1,
+      primary: true,
+    })
   }
   if (cached) {
     entries.forEach((entry, i) => (entry.path = cached[i]))
@@ -268,7 +287,7 @@ function regionPaths(records, date) {
   }
   const bends = !navigating && joinLimit >= 2 ? sharedBends(entries, (r * Math.PI) / 180) : null
   for (const entry of entries) {
-    entry.path = ringPath(entry.rings, entry.culture ? null : bends)
+    entry.path = ringPath(entry.rings, entry.culture || entry.independent ? null : bends)
     delete entry.rings
     delete entry.shape
   }
@@ -324,7 +343,7 @@ function drawTerritories() {
   // Composite completed fills, not individual translucent polygons. This
   // keeps unchanged areas at constant opacity and avoids doubled strokes.
   for (const { date, weight } of frames) {
-    const entries = regionPaths(renderSnapshot(date), date)
+    const entries = regionPaths(atlasData.territories.snapshot(date), date)
     const islands = islandAreas(date, entries)
     if (date === selected) {
       regions = entries
@@ -366,7 +385,7 @@ function drawTerritories() {
   c.lineWidth = 1.15
   for (const a of regions) {
     if (a.culture || a.precision < 3) continue
-    c.setLineDash([])
+    c.setLineDash(a.disputed ? [4, 3] : [])
     c.globalAlpha = outline * a.alpha * 0.78
     c.strokeStyle = layers.satellite ? a.color : mixColor(a.color, '#302938', 0.55)
     c.stroke(a.path)

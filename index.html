@@ -40,6 +40,7 @@
       </nav>
       <div class="actions">
         <button class="panel" title="Search atlas (/)" id="search"><i>search</i></button
+        ><button class="panel" id="share" title="Share view"><i>share</i></button
         ><button class="panel" title="About and sources" id="info"><i>info</i></button>
       </div>
     </header>
@@ -78,8 +79,10 @@
           ><button id="more" title="Narrow time range"><i>plus</i></button>
         </div>
       </div>
-      <canvas id="ruler" tabindex="0" role="slider" aria-label="Timeline" aria-describedby="timelinePeople"></canvas>
-      <span id="timelinePeople" hidden></span>
+      <div class="timeline-track">
+        <canvas id="ruler" tabindex="0" role="slider" aria-label="Timeline"></canvas>
+        <div id="timelinePeople" role="group" aria-label="People on the timeline"></div>
+      </div>
     </footer>
     <dialog class="panel">
       <button id="close" title="Close"><i>x</i></button>
@@ -93,6 +96,7 @@
     <script src="temporal.js"></script>
     <script src="data/rivers.js"></script>
     <script src="time.js"></script>
+    <script src="data/people.js"></script>
     <script src="features.js"></script>
     <script src="data/depth.js"></script>
     <script src="data/affiliations.js"></script>
@@ -111,6 +115,9 @@
     <script src="vendor/clipper.js"></script>
     <script src="joins.js"></script>
     <script src="data/islands.js"></script>
+    <script src="territories.js"></script>
+    <script src="atlas-data.js"></script>
+    <script src="spatial.js"></script>
     <script src="islands.js"></script>
     <script src="vectors.js"></script>
     <script src="data/urban-0.js"></script>
@@ -118,6 +125,7 @@
     <script src="data/canals.js"></script>
     <script src="infrastructure.js"></script>
     <script src="journeys.js"></script>
+    <script src="person-style.js"></script>
     <script src="globe.js"></script>
     <script src="rhine.js"></script>
     <script src="rivers.js"></script>
@@ -125,6 +133,7 @@
     <script src="details.js"></script>
     <script src="navigation.js"></script>
     <script src="search.js"></script>
+    <script src="views.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

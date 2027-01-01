@@ -22,7 +22,7 @@ shore = polygons('shore')
 dry = shore.difference(polygons('lakes'))
 source = r"""
 const fs = require('fs'), vm = require('vm')
-const js = ['temporal','features','journeys'].map(n=>fs.readFileSync(n+'.js','utf8')).join('\n')
+const js = ['temporal','data/people','features','journeys'].map(n=>fs.readFileSync(n+'.js','utf8')).join('\n')
 console.log(JSON.stringify(vm.runInNewContext(js+';features.filter(f=>f.stops).map(f=>[f.name,lifeLegs(f)])')))
 """
 people = json.loads(subprocess.check_output(['node','-e',source], cwd=root))

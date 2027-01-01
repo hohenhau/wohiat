@@ -4,7 +4,8 @@ function featureDestination(feature, current) {
   let date = current
   if (!feature.visible(current))
     date = route
-      ? (feature.residences[0]?.period.startTime ?? feature.endTime ?? feature.startTime)
+      ? (feature.residences[0]?.period.startTime ??
+        feature.stops[Math.floor(feature.stops.length / 2)].point.startTime)
       : feature.startTime
   const center = feature.anchor(date)
   if (route) return { date, center, magnification: 1, level: 1 }
@@ -58,7 +59,7 @@ function openSearch() {
     for (const item of matchingEvents(q)) {
       row(item.name, item.kind + ' · ' + format(item.startTime, 'human'), () => jumpRecord(item))
     }
-    const matches = features
+    const matches = atlasData.features
       .filter((f) => !f.id || !chronicles.has(f.id))
       .filter((f) =>
         q
@@ -106,7 +107,7 @@ function openSearch() {
     for (let t of [...years].sort(
       (a, b) => Math.abs(a - configs.human.value) - Math.abs(b - configs.human.value),
     )) {
-      for (let [sourceName, , p] of snapshotRows(t)) {
+      for (let [sourceName, , p] of atlasData.territories.readRows(t)) {
         const n = sourceName === 'USSR' ? appearance(sourceName, t, '#000000').label : sourceName
         if (seen.has(n) || !(q ? n.toLowerCase().includes(q) : n === 'Roman Empire')) continue
         seen.add(n)

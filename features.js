@@ -206,98 +206,37 @@ event(
 )
 // A residence is a relationship to a milestone, never a continuous position.
 // Other visits and journeys may occur while the residence is active.
-function person(kind, n, end, points, labels, residences = []) {
+function person({ id, name, kind, endTime, stops, residences = [], journeys = {} }) {
+  if (
+    !id ||
+    !name ||
+    !stops?.length ||
+    stops.some((stop) => !stop.label || !Number.isInteger(stop.year) || !stop.year)
+  )
+    throw new Error('Invalid biography ' + id)
   const life = new Feature(
     'people',
     kind,
-    n,
-    points[0][2],
-    end,
-    points,
+    name,
+    stops[0].year,
+    endTime,
+    stops.map(({ longitude, latitude, year }) => [longitude, latitude, year]),
     'Schematic journeys · solid to the current stop, dotted to later stops.',
     'route',
   )
-  life.stops = life.coordinates.map((point, i) => ({ point, label: labels[i] }))
+  life.id = id
+  life.journeys = journeys
+  life.stops = life.coordinates.map((point, i) => ({ point, label: stops[i].label }))
   life.residences = residences.map(({ index, endTime, place }) => {
     const stop = life.stops[index]
+    if (!stop) throw new Error('Unknown residence stop for ' + id)
     return { stop, place, period: new Temporal({ startTime: stop.point.startTime, endTime }) }
   })
-  features.push(life)
+  return life
 }
-person(
-  'Naturalist',
-  'Charles Darwin',
-  1882,
-  [
-    [-2.75, 52.71, 1809],
-    [-3.19, 55.95, 1825],
-    [0.12, 52.2, 1828],
-    [-4.14, 50.37, 1831],
-    [-43.17, -22.9, 1832],
-    [-71.6, -33, 1834],
-    [-90.5, -0.6, 1835],
-    [-5.07, 50.15, 1836],
-    [-0.12, 51.51, 1837],
-    [0.05, 51.33, 1842],
-    [0.05, 51.33, 1882],
-  ],
-  [
-    'Born in Shrewsbury',
-    'Edinburgh',
-    'Cambridge',
-    'Beagle departs Plymouth',
-    'Rio de Janeiro',
-    'Valparaíso',
-    'Galápagos Islands',
-    'Sydney to Falmouth',
-    'London',
-    'Moved to Down House',
-    'Died at Down House',
-  ],
-  [{ index: 9, endTime: 1882, place: 'Down House' }],
-)
-person(
-  'Artist',
-  'Leonardo da Vinci',
-  1519,
-  [
-    [10.92, 43.78, 1452],
-    [11.25, 43.77, 1472],
-    [9.19, 45.46, 1482],
-    [11.25, 43.77, 1500],
-    [12.49, 41.9, 1513],
-    [0.99, 47.41, 1516],
-  ],
-  ['Vinci', 'Florence', 'Milan', 'Florence', 'Rome', 'Amboise'],
-)
-person(
-  'Physicist',
-  'Albert Einstein',
-  1955,
-  [
-    [9.99, 48.4, 1879],
-    [8.54, 47.37, 1896],
-    [7.45, 46.95, 1902],
-    [14.43, 50.08, 1911],
-    [13.4, 52.52, 1914],
-    [-74.65, 40.35, 1933],
-  ],
-  ['Ulm', 'Zürich', 'Bern', 'Prague', 'Berlin', 'Princeton'],
-)
-person(
-  'General',
-  'Alexander the Great',
-  -323,
-  [
-    [22.52, 40.76, -356],
-    [26.68, 40.32, -334],
-    [29.92, 31.2, -331],
-    [52.89, 29.93, -330],
-    [73.7, 32.8, -326],
-    [44.42, 32.54, -323],
-  ],
-  ['Pella', 'Granicus', 'Alexandria', 'Persepolis', 'Hydaspes', 'Babylon'],
-)
+const people = peopleData.map(person)
+if (new Set(people.map((life) => life.id)).size !== people.length) throw new Error('Duplicate person ID')
+features.push(...people)
 // Illustrative peak ice outlines for the recent geological view.
 const iceFields = [
   [

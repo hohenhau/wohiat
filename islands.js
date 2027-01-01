@@ -44,7 +44,7 @@ function islandView(date) {
   const radius = Math.asin(
     Math.min(1, (Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy)) + 4) / r),
   )
-  for (const [key, ids] of Object.entries(islandLinks[date] ?? {})) {
+  for (const [key, ids] of Object.entries(atlasData.territories.readIslands(date))) {
     const estimated = key.endsWith('|~')
     const [name, owner = name] = key.replace(/\|~$/, '').split('|')
     const parts = new Map()

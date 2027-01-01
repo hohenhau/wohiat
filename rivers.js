@@ -32,7 +32,7 @@ function riverSpline(points) {
   return d
 }
 const riverLayer = document.querySelector('#rivers')
-const rivers = riverData.map(([name, km, lines]) => {
+const rivers = atlasData.geography.rivers.map(([name, km, lines]) => {
   const segments = lines.map((line, i) =>
     riverSegment('river/' + name + '/' + i, line === rhineSource ? rhineCurve : line),
   )

@@ -3,7 +3,7 @@ const fs = require('node:fs'),
   path = require('node:path')
 const test = require('node:test'),
   assert = require('node:assert/strict')
-const source = ['temporal', 'features', 'data/boundaries', 'data/plates', 'data/earth']
+const source = ['temporal', 'data/people', 'features', 'data/boundaries', 'data/plates', 'data/earth']
   .map((f) => fs.readFileSync(path.join(__dirname, '..', f + '.js'), 'utf8'))
   .join('\n')
 const { features, boundaries, plates, earthImage, snapshotAt } = vm.runInNewContext(

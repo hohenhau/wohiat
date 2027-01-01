@@ -3,7 +3,16 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs'),
   vm = require('node:vm')
 const { features, visibleLegs, lifeLegs, canalsAt, canals, urbanGeometry } = vm.runInNewContext(
-  ['temporal', 'features', 'journeys', 'data/urban-0', 'data/urban-1', 'data/canals', 'infrastructure']
+  [
+    'temporal',
+    'data/people',
+    'features',
+    'journeys',
+    'data/urban-0',
+    'data/urban-1',
+    'data/canals',
+    'infrastructure',
+  ]
     .map((n) => fs.readFileSync(__dirname + '/../' + n + '.js', 'utf8'))
     .join('\n') + ';({features,visibleLegs,lifeLegs,canalsAt,canals,urbanGeometry})',
   { atob, sphericalRing: (points) => [points] },

@@ -1,4 +1,6 @@
 const icons = {
+  share:
+    'M8 11l8-5M8 13l8 5M8 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   river:
     'M3 5C8 2 10 8 15 5S22 5 22 5M3 12C8 9 10 15 15 12S22 12 22 12M3 19C8 16 10 22 15 19S22 19 22 19',
   mountain: 'M2 19L10 4l5 9 2-4 5 10z M7 10l3 2 3-2',
@@ -181,7 +183,7 @@ $('#info').onclick = $('#source').onclick = () =>
 <h2>World Historic Atlas</h2>
 <p>Drag the globe to rotate. Scroll or pinch to zoom. Double-click to centre and zoom in. Drag or scroll the ruler to travel through time. Click the date to jump. In the Human Epoch, click or hold one, two or three chevrons to move 1, 10 or 100 years in either direction.</p>
 <p><b>Human Epoch</b> uses 53 <a href="https://github.com/aourednik/historical-basemaps" target="_blank">Historical Basemaps</a> by André Ourednik and contributors (GPL-3.0). Tints distinguish regions and cultures. Maps fade between source dates. Hatching indicates estimated military control on 1 January. Selected fronts are approximate. <a href="data/control-sources.md">Map sources</a>. Ukraine contains information from <a href="https://github.com/zhukovyuri/VIINA">VIINA</a>, made available under <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>.</p>
-<p>Search for Gallic Wars, American Civil War or WWI. Blue dots mark event years. With People enabled, names appear above thin arcs connecting each person’s dated stops. Zoom in and narrow the time scale to reveal more events. Significance is editorial, from 1 (individual) to 5 (global). Evidence labels distinguish recorded events, estimated areas and interpolated base maps. <a href="data/campaign-sources.md">Coverage notes</a>.</p>
+<p>Search for Gallic Wars, American Civil War or WWI. Blue dots mark event years. With People enabled, select a coloured name above the timeline to follow that person on the map. Share view saves the date, camera, layers and selected person or campaign. Zoom in and narrow the time scale to reveal more events. Significance is editorial, from 1 (individual) to 5 (global). Evidence labels distinguish recorded events, estimated areas and interpolated base maps. <a href="data/campaign-sources.md">Coverage notes</a>.</p>
 <p><b>Geological Time</b> uses years before present (BP) and millions of years ago (Ma). The last 100,000 years use an illustrative sea-level curve over modern Mapzen seabed depths. Ice outlines are schematic. <a href="data/terrain-credits.md">Terrain credits</a></p>
 <p>The older view shows present-day coastlines rotated at 10 million year intervals (Ma) using <a href="https://www.earthbyte.org/update-to-the-muller-et-al-2019-plate-reconstructions/" target="_blank">Müller et al. 2019</a> via GPlates, simplified under CC BY-SA 4.0. Ancient shorelines differed.</p>
 <p>Atlas · Natural Earth land, water and physical regions with Mapzen elevation bands. The Rivers layer shows modern courses of 100 rivers ranked by mapped length in <a href="https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-rivers-lake-centerlines/" target="_blank">Natural Earth</a>. Infrastructure shows modern <a href="https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-urban-areas/">Natural Earth urban areas</a> from 2002–03 for comparison at any date. Canals appear from their opening year. Optional satellite imagery · NASA Blue Marble, July 2004. Events, city dates and life routes are selected examples. Search with /.</p>`)
@@ -214,5 +216,7 @@ $('#date').onclick = () => {
 $('#search').onclick = openSearch
 bindNavigation()
 window.onresize = fit
-switchTo('human')
+$('#share').onclick = shareView
+window.addEventListener('hashchange', () => restoreView(location.hash))
+if (!restoreView(location.hash)) switchTo('human')
 fit()

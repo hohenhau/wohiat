@@ -20,7 +20,7 @@ function sharedBends(entries, scale) {
   const nodes = new Map()
   const key = (p) => p.X + ',' + p.Y
   for (const entry of entries) {
-    if (entry.culture) continue
+    if (entry.culture || entry.independent) continue
     for (const ring of entry.rings) {
       const n = ring.length
       for (let i = 0; i < n; i++) {
@@ -127,7 +127,7 @@ function trimSlivers(zone, settled, limit) {
   settled.push({ shape: zone.shape, bounds })
 }
 function joinGaps(entries, land, limit, coastLimit = 0) {
-  const zones = entries.filter((a) => !a.culture && a.alpha > 0.1 && a.rings.length)
+  const zones = entries.filter((a) => !a.culture && !a.independent && a.alpha > 0.1 && a.rings.length)
   if (!zones.length || !land.length) return
   // Normalize holes separately so overlaps between polities stay occupied.
   const occupied = [],
@@ -136,6 +136,10 @@ function joinGaps(entries, land, limit, coastLimit = 0) {
     zone.shape = combine(zone.rings, [], 'Union', true)
     if (zone.shape.length) trimSlivers(zone, settled, limit)
     occupied.push(...zone.shape)
+  }
+  for (const entry of entries) {
+    if (entry.independent && entry.rings.length)
+      occupied.push(...combine(entry.rings, [], 'Union', true))
   }
   const free = combine(land, occupied, 'Difference')
   if (coastLimit) {

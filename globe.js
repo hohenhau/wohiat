@@ -46,7 +46,7 @@ const scene = new THREE.Scene(),
   camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2)
 camera.position.z = 1
 const texture = new THREE.CanvasTexture(map)
-const earth = new THREE.TextureLoader().load(earthImage, () => draw())
+const earth = new THREE.TextureLoader().load(atlasData.geography.earthImage, () => draw())
 function ancient() {
   return mode === 'deep' && year < -100000
 }
@@ -79,8 +79,8 @@ const uniforms = {
   previousAtlas: { value: previousTexture },
   previousDrop: { value: 0 },
   progress: { value: 1 },
-  depthMap: { value: depthTexture(worldDepth) },
-  north: { value: depthTexture(northDepth) },
+  depthMap: { value: depthTexture(atlasData.geography.worldDepth) },
+  north: { value: depthTexture(atlasData.geography.northDepth) },
   drop: { value: 0 },
   atlas: { value: texture },
   earth: { value: earth },
@@ -155,9 +155,7 @@ scene.add(
     }),
   ),
 )
-const years = Object.keys(boundaries)
-  .map(Number)
-  .sort((a, b) => a - b)
+const years = atlasData.territories.dates
 let snapshot,
   regions = [],
   hits = [],
@@ -217,7 +215,7 @@ function updateMap() {
   ink.clearRect(0, 0, W, H)
   if (ancient() && layers.land) {
     const path = new Path2D()
-    for (const rings of plates[snapshot]) path.addPath(polygon(rings))
+    for (const rings of atlasData.geography.plates[snapshot]) path.addPath(polygon(rings))
     ink.fillStyle = '#779876'
     ink.fill(path)
     ink.strokeStyle = '#c2d6ac'
@@ -227,7 +225,7 @@ function updateMap() {
   if (mode === 'deep' && !ancient()) {
     const peak = clamp(1 - Math.abs(year + 21000) / (year < -21000 ? 110000 : 15000), 0, 1)
     if (peak > 0)
-      for (const [group, color, visible] of [[iceFields, '#cff4ff', layers.ice]]) {
+      for (const [group, color, visible] of [[atlasData.geography.iceFields, '#cff4ff', layers.ice]]) {
         if (!visible) continue
         for (const ring of group) {
           let avg = ring.reduce((a, p) => [a[0] + p[0] / ring.length, a[1] + p[1] / ring.length], [0, 0])
@@ -278,7 +276,7 @@ function invert(x, y) {
     Math.asin(b * Math.cos(c) + z * Math.sin(c)) / rad,
   ]
 }
-const colors = { cities: '#ffdb93', events: '#ff896f', wars: '#ff8277', people: '#baadff' }
+const colors = { cities: '#ffdb93', events: '#ff896f', wars: '#ff8277' }
 function draw() {
   if (!r) return
   const level = Number(zoom.toFixed(1)) + '×'
@@ -302,15 +300,14 @@ function draw() {
   ctx.clearRect(0, 0, innerWidth, innerHeight)
   hits = []
   const occupied = []
-  function label(name, x, y, font, color, space = 0, force = false) {
+  function label(name, x, y, font, color, space = 0) {
     ctx.font = font
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.letterSpacing = space + 'px'
     let w = ctx.measureText(name).width / 2
     if (x - w < 4 || x + w > innerWidth - 4) return false
-    if (!force && occupied.some(([a, b, c]) => Math.abs(x - a) < w + c + 14 && Math.abs(y - b) < 21))
-      return false
+    if (occupied.some(([a, b, c]) => Math.abs(x - a) < w + c + 14 && Math.abs(y - b) < 21)) return false
     occupied.push([x, y, w])
     ctx.shadowColor = '#030812'
     ctx.shadowBlur = 5
@@ -324,16 +321,19 @@ function draw() {
   }
   if (mode === 'human') {
     const threshold = eventThreshold(zoom, config.steps[config.level])
-    let active = features
+    const active = atlasData.features
       .filter(
         (f) => layers[f.layer] && f.visible(year) && (!f.significance || f.significance >= threshold),
       )
       .reverse()
       .sort((a, b) => (b.significance ?? 0) - (a.significance ?? 0))
-    for (const f of active) if (f.shape === 'route') drawLife(f, colors.people)
+    // Draw the selected route and marker last so nearby cities cannot cover them.
+    const selectedIndex = active.indexOf(selectedLife)
+    if (selectedIndex >= 0) active.push(...active.splice(selectedIndex, 1))
+    for (const f of active) if (f.shape === 'route') drawLife(f, personColor(f))
     for (let f of active) {
       let [x, y, z] = project(f.anchor(year)),
-        color = colors[f.layer]
+        color = f.layer === 'people' ? personColor(f) : colors[f.layer]
       if (f.shape === 'area') {
         ctx.beginPath()
         let pen = false
@@ -367,7 +367,12 @@ function draw() {
         ctx.arc(x, y, 10, 0, Math.PI * 2)
         ctx.stroke()
       }
-      hits.push({ x, y, f })
+      hits.push({ x, y, f, color })
+    }
+    if (selectedLife && hits.at(-1)?.f === selectedLife) {
+      const hit = hits.pop()
+      hits.unshift(hit)
+      if (layers.labels) label(hit.f.name, hit.x, hit.y - 14, '600 12px sans-serif', hit.color, 0.2)
     }
     if (layers.canals && layers.labels && zoom > 8)
       for (const { name, opened, point } of canals) {
@@ -393,8 +398,9 @@ function draw() {
         )
     }
     ctx.globalAlpha = 1
-    for (let { f, x, y } of hits) {
-      if (layers.labels) label(f.name, x, y - 14, '500 12px sans-serif', '#fff7e6', 0.2)
+    for (const { f, x, y, color } of hits) {
+      if (layers.labels && f !== selectedLife)
+        label(f.name, x, y - 14, '500 12px sans-serif', f.layer === 'people' ? color : '#fff7e6', 0.2)
     }
     if (layers.labels && r > 570)
       for (const area of controlHits) {

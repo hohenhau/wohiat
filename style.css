@@ -290,6 +290,31 @@ footer {
   border: 1px solid var(--line);
   border-radius: 9px;
 }
+.timeline-track {
+  position: relative;
+}
+#timelinePeople {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#timelinePeople button {
+  position: absolute;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  font:
+    500 12px/1 system-ui,
+    sans-serif;
+  color: var(--person);
+  padding: 0 4px;
+  height: 14px;
+  white-space: nowrap;
+}
+#timelinePeople button:is(:hover, :focus-visible, [aria-pressed='true']) {
+  background: color-mix(in srgb, var(--person) 15%, transparent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 #ruler {
   width: 100%;
   height: var(--ruler-height);
@@ -536,7 +561,7 @@ form button {
 }
 .life-stop span {
   font-variant-numeric: tabular-nums;
-  color: #c9b8fa;
+  color: var(--person);
   min-width: 36px;
 }
 .life-stop:before,
@@ -546,7 +571,7 @@ form button {
   left: 6px;
   top: 0;
   height: 100%;
-  border-left: 1px solid #baadff;
+  border-left: 1px solid var(--person);
 }
 .life-stop:first-child:before {
   top: 50%;
@@ -562,7 +587,7 @@ form button {
   height: 7px;
   border-radius: 50%;
   border: 0;
-  background: #baadff;
+  background: var(--person);
 }
 .life-stop.later:before {
   border-left-style: dashed;
@@ -571,11 +596,11 @@ form button {
   color: #a6aebf;
 }
 .life-stop[aria-current='step'] {
-  background: #baadff22;
-  color: var(--gold);
+  background: color-mix(in srgb, var(--person) 15%, transparent);
+  color: var(--person);
 }
 .life-stop[aria-current='step']:after {
-  background: var(--gold);
+  background: var(--person);
 }
 #detail:has(.life-stops) {
   padding: 16px;
@@ -743,4 +768,13 @@ aside {
 }
 #controls .panel button {
   width: 100%;
+}
+
+@media (max-width: 430px) {
+  .actions {
+    gap: 4px;
+  }
+  .actions button {
+    padding: 0 9px;
+  }
 }

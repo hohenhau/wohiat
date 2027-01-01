@@ -40,6 +40,7 @@ function lifeSpans(features, { x, width }) {
 function lifeLabels(spans, width, measure) {
   const gap = 12
   const labels = spans.map(({ life, anchor }) => ({
+    life,
     name: life.name,
     anchor,
     width: measure(life.name),
@@ -84,8 +85,8 @@ function lifeLabels(spans, width, measure) {
   return placed
 }
 
-function drawLives(g, spans, width, height, accent) {
-  if (!spans.length) return 0
+function drawLives(g, spans, width, height) {
+  if (!spans.length) return { baseline: 0, labels: [] }
   g.save()
   const compact = width < 600 || height < 70
   g.font = '500 ' + (compact ? 11 : 12) + 'px system-ui, sans-serif'
@@ -93,10 +94,9 @@ function drawLives(g, spans, width, height, accent) {
   const labels = lifeLabels(spans, width, (name) => g.measureText(name).width)
   const labelHeight = labels.some((label) => label.row === 1) ? 28 : 15
   const baseline = labelHeight + Math.min(15, Math.max(8, height - labelHeight - 40))
-  g.fillStyle = g.strokeStyle = accent
   for (const label of labels) {
     const y = 11 + label.row * 13
-    g.fillText(label.name, label.x, y)
+    g.strokeStyle = personColor(label.life)
     if (Math.abs(label.anchor - label.x) > label.width / 2) {
       g.globalAlpha = 0.4
       g.beginPath()
@@ -107,7 +107,8 @@ function drawLives(g, spans, width, height, accent) {
     }
   }
   g.lineWidth = 1.15
-  for (const { points } of spans) {
+  for (const { points, life } of spans) {
+    g.fillStyle = g.strokeStyle = personColor(life)
     g.globalAlpha = 0.55
     g.beginPath()
     for (let i = 1; i < points.length; i++) {
@@ -128,7 +129,7 @@ function drawLives(g, spans, width, height, accent) {
     }
   }
   g.restore()
-  return baseline
+  return { baseline, labels }
 }
 
 function drawTicks(g, scale, config, top, h) {
@@ -165,7 +166,7 @@ function drawTicks(g, scale, config, top, h) {
 
 function drawRuler(g, scale, config, height, accent, lives, dates) {
   const { width, x } = scale
-  const baseline = drawLives(g, lives, width, height, accent)
+  const { baseline, labels } = drawLives(g, lives, width, height)
   const markerY = baseline || 4
   const bottom = drawTicks(g, scale, config, markerY + 5, height)
   g.fillStyle = accent
@@ -184,6 +185,7 @@ function drawRuler(g, scale, config, height, accent, lives, dates) {
   g.lineTo(width / 2 + 6, top)
   g.lineTo(width / 2, top + 9)
   g.fill()
+  return labels
 }
 
 function timelineCaption() {
@@ -205,15 +207,15 @@ function timeline() {
   g.setTransform(dpr, 0, 0, dpr, 0, 0)
   g.clearRect(0, 0, width, height)
   const accent = getComputedStyle(ruler).getPropertyValue('--accent').trim()
-  const lives = mode === 'human' && layers.people ? lifeSpans(features, scale) : []
+  const lives = mode === 'human' && layers.people ? lifeSpans(atlasData.people, scale) : []
   const dates = new Set()
   if (mode === 'human') {
     const threshold = eventThreshold(zoom, scale.step)
     for (const entry of chronicles.values())
       if (layers[entry.layer] && entry.significance >= threshold) dates.add(entry.startTime)
   }
-  drawRuler(g, scale, config, height, accent, lives, dates)
-  $('#timelinePeople').textContent = lives.map(({ life }) => life.name).join(', ')
+  const labels = drawRuler(g, scale, config, height, accent, lives, dates)
+  renderLifeButtons(labels, width, height)
   const date = format(year)
   $('#date').innerHTML = date.replace(/ (.+)/, ' <span>$1</span>')
   $('#scale').textContent =
@@ -228,4 +230,42 @@ function timeline() {
   }))
     ruler.setAttribute('aria-value' + key, value)
   $('#source').textContent = timelineCaption()
+}
+
+// Reuse buttons while scrubbing so keyboard focus survives a redraw.
+function markSelectedPerson() {
+  for (const button of $('#timelinePeople').children)
+    button.setAttribute('aria-pressed', selectedLife?.id === button.dataset.person)
+}
+function renderLifeButtons(labels, width, height) {
+  const container = $('#timelinePeople')
+  const existing = new Map([...container.children].map((b) => [b.dataset.person, b]))
+  for (const { life, x, row } of labels) {
+    let button = existing.get(life.id)
+    if (!button) {
+      button = document.createElement('button')
+      button.type = 'button'
+      button.dataset.person = life.id
+      button.textContent = life.name
+      button.style.setProperty('--person', personColor(life))
+      button.title = life.name + ' · ' + format(life.startTime) + ' – ' + format(life.endTime)
+      button.onclick = () => {
+        stopPlayback()
+        if (selectedLife === life) return closeDetails()
+        const target = featureDestination(life, year)
+        if (config.steps[config.level] > 10) config.level = target.level
+        ;[lon, lat] = target.center
+        zoom = Math.min(zoom, 4)
+        change(target.date)
+        showFeature(life)
+      }
+    }
+    existing.delete(life.id)
+    button.style.left = x + 'px'
+    button.style.top = row * 13 + 'px'
+    button.style.fontSize = width < 600 || height < 70 ? '11px' : '12px'
+    if (!button.isConnected) container.append(button)
+  }
+  for (const stale of existing.values()) stale.remove()
+  markSelectedPerson()
 }

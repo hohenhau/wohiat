@@ -28,6 +28,7 @@ const {
     'data/affiliations',
     'data/neighbours',
     'data/civil-war',
+    'data/people',
     'features',
     'data/sectors',
     'campaigns',

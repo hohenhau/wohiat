@@ -4,7 +4,7 @@ const vm = require('node:vm')
 const fs = require('node:fs')
 const source = (file) => fs.readFileSync(__dirname + '/../' + file + '.js', 'utf8')
 const { format, rulerScale, lifeSpans, lifeLabels, drawLives, drawTicks, features } = vm.runInNewContext(
-  ['time', 'temporal', 'features', 'timeline'].map(source).join('\n') +
+  ['time', 'temporal', 'data/people', 'features', 'person-style', 'timeline'].map(source).join('\n') +
     ';({format,rulerScale,lifeSpans,lifeLabels,drawLives,drawTicks,features})',
   { mode: 'human' },
 )
@@ -56,8 +56,7 @@ test('the geological ruler supports both directions and stops at the present', (
   assert.ok(axis.shift(4000) === 0)
 })
 test('life arches retain endpoints and never connect different people', () => {
-  const curves = [],
-    names = []
+  const curves = []
   let start
   const g = {
     save() {},
@@ -68,9 +67,6 @@ test('life arches retain endpoints and never connect different people', () => {
     stroke() {},
     measureText(text) {
       return { width: measure(text) }
-    },
-    fillText(text, x, y) {
-      names.push([text, x, y])
     },
     moveTo(x) {
       start = x
@@ -90,7 +86,7 @@ test('life arches retain endpoints and never connect different people', () => {
     [life('A', -10, 30, [-10, 1, 2, 20]), life('B', 50, 150, [50, 60]), life('C', 151, 160, [151])],
     { x: (x) => x, width: 100 },
   )
-  const baseline = drawLives(g, spans, 100, 80, '#91cef8')
+  const { baseline, labels } = drawLives(g, spans, 100, 80)
   assert.deepEqual(curves, [
     [-10, 1],
     [1, 20],
@@ -99,13 +95,13 @@ test('life arches retain endpoints and never connect different people', () => {
     [60, 150],
   ])
   assert.deepEqual(
-    names.map(([name, x]) => [name, x]),
+    Array.from(labels, ({ name, x }) => [name, x]),
     [
       ['A', 15],
       ['B', 75],
     ],
   )
-  assert.ok(names.every(([, , y]) => y < baseline))
+  assert.ok(labels.every(({ row }) => 11 + row * 13 < baseline))
 })
 test('a life spanning both screen edges stays named at the visible midpoint', () => {
   const spans = lifeSpans(features, rulerScale('human', human(1), 1842, 348))

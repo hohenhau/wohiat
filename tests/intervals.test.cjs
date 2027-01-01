@@ -1,6 +1,6 @@
 const test = require('node:test'),
   assert = require('node:assert/strict')
-const source = ['time', 'temporal', 'features']
+const source = ['time', 'temporal', 'data/people', 'features']
   .map((n) => require('node:fs').readFileSync(__dirname + '/../' + n + '.js', 'utf8'))
   .join('\n')
 const { Temporal, Feature, SpaceTimeCoordinate, BoundarySegment, Border, Region, features } =

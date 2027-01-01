@@ -28,6 +28,28 @@ def check(page):
     assert date() == 1833
     page.locator('#detail button').first.click()
 
+    person = page.locator('#timelinePeople [data-person=darwin]')
+    person.focus()
+    page.keyboard.press('Enter')
+    assert date() == 1833 and person.get_attribute('aria-pressed') == 'true'
+    assert page.locator('#detail h2').text_content() == 'Charles Darwin'
+    assert person.evaluate('el => el.style.getPropertyValue("--person") === personColor(selectedLife)')
+    page.locator('#share').click()
+    code = page.locator('dialog input').input_value()
+    assert code.startswith('#v=1&') and 'person=darwin' in code and 'file:' not in code
+    page.locator('#close').click()
+    person.click()
+    assert person.get_attribute('aria-pressed') == 'false'
+    search('Doggerland')
+    page.locator('#share').click()
+    page.locator('dialog input').fill(code)
+    page.get_by_role('button', name='Open view →').click()
+    assert date() == 1833 and person.get_attribute('aria-pressed') == 'true'
+    page.goto(ATLAS + code)
+    page.reload()
+    assert date() == 1833 and person.get_attribute('aria-pressed') == 'true'
+    person.click()
+
     # Tablets once clipped the bottom of the canvas.
     for width, height in [(320, 680), (768, 900), (896, 414), (1280, 800)]:
         page.set_viewport_size(dict(width=width, height=height))
@@ -57,6 +79,21 @@ def check(page):
     page.wait_for_function("Number(document.querySelector('#ruler').ariaValueNow) > 1", polling=100)
     page.locator('#play').click()
     assert page.locator('#play').get_attribute('aria-label') == 'Play timeline'
+    # Compare indexed culling against the projector near seams and poles.
+    missed = page.evaluate("""() => {
+        const missed = []
+        const records = atlasData.territories.snapshot(2010)
+        for (const center of [[8,43],[-179,0],[172,68],[0,85],[-63,-24]]) {
+            switchTo('human',{date:2010,center,magnification:11})
+            const candidates=visibleRecords(records)
+            if(!candidates || candidates.size===records.length) throw Error('Expected a close view')
+            for (const record of records)
+                if(!candidates.has(record) && projectRings(politicalGeometry(record.parts)).length)
+                    missed.push([center,record.name])
+        }
+        return missed
+    }""")
+    assert not missed, missed
     assert not errors, errors
 
 

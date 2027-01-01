@@ -93,3 +93,13 @@ test('neighbours share the coastal strip and leave broad interiors alone', () =>
     assert.equal(has(a, x, 70) + has(b, x, 70), 0)
   }
 })
+
+test('independent outlines keep their original overlap during display cleanup', () => {
+  const a = zone(0, 55),
+    b = zone(54, 99)
+  b.independent = true
+  const before = JSON.stringify(b.rings)
+  joinGaps([a, b], [rect(0, 100)], 6)
+  assert.equal(JSON.stringify(b.rings), before)
+  assert.ok(has(a, 54.5) && has(b, 54.5))
+})

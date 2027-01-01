@@ -6,6 +6,10 @@ Open **index.html** in a browser with WebGL 2. Everything loads locally, includi
 
 ![The globe at 100 CE with Roman and Parthian territory](preview.jpg)
 
+## Share a view
+
+Choose **Share view** next to Search. A hosted copy offers a link. The local file offers a portable code that leaves out your file path. Paste a code or link into **Share view** on another copy and choose **Open view**. This restores the epoch, date, time scale, centre, zoom, layers and selected biography or campaign. The view uses the receiving copy’s data. It does not include edits or a historical data revision.
+
 ## Physical map
 
 The default map is a layered SVG. Turn off **Terrain** to see plain land and sea with lakes. **Satellite** switches to the photographic alternative. The **Borders** switch controls political colours, control zones and outlines independently of **Terrain** and **Satellite**. Geological reconstructions older than 100,000 BP use the separate plate model.
@@ -93,7 +97,15 @@ region.ringsAt(1851) // []
 
 **features.js** provides the event and person helpers. A point uses one coordinate. An area uses a center marker followed by a perimeter. Routes use ordered, non-overlapping intervals. A hollow marker indicates the last observation during a gap. For example, compare Darwin in 1833 with his [Down House residence](https://www.english-heritage.org.uk/visit/places/home-of-charles-darwin-down-house/history) from 1842 to 1882. Each person has a single life path. The residence is attached to the move milestone as separate context. Darwin’s move and death are distinct observations. The years between them do not assume he stayed continuously at home. Click dated stops to navigate the life path. The People layer starts enabled. During each recorded lifespan the previous journey is solid and the next is dotted. Selecting a person shows the complete route with the same time distinction. The Beagle links use selected [voyage waypoints](https://darwin-online.org.uk/content/contentblock?basepage=1&itemID=A27b&viewtype=text), grouped by the arrival year of the associated milestone. They are schematic, not reconstructed sailing tracks. Only use the optional final Feature argument `'linear'` for routes where the evidence supports estimated movement. It interpolates from the end of one stay to the next arrival. Existing biographies use recorded observations.
 
-The historical snapshot loader builds dated regions on demand. Imported maps retain their own outlines. They have not been manually reconciled into shared frontiers. The model stores uncertainty and control, while the existing map still styles borders using the source precision.
+### Data and rendering
+
+The offline adapter in **atlas-data.js** gives the UI access to features, biographies, geography and dated territories. **data/people.js** holds stable biography IDs, observations, residences and journey waypoints. **features.js** validates them and builds the life paths. The palette lives in **person-style.js** so a name change or a translation keeps its colour. **journeys.js** projects and draws the routes.
+
+**territories.js** prepares up to four recent snapshots. An exterior edge can be shared if exactly two precise records traverse the same endpoints in opposite directions within that snapshot. The neighbours then reference one immutable segment. The original source rows remain intact. Geometric agreement alone cannot establish historical accuracy.
+
+For an alternative reconstruction, append an optional fifth field to the source row. For example, `{ "source": "Survey A, sheet 7", "disputed": true }` preserves that outline independently and marks a precise dispute with a dashed line. Use `uncertain: true` for an approximate edge, or `independent: true` to exempt an outline from sharing and automatic display cleanup. These flags currently apply to an entire row. Separate competing geometries into their own rows. The atlas cannot infer every dispute from the imported maps. Military control remains a separate overlay.
+
+**spatial.js** indexes spherical bounds in 10° cells on the first close view. The projector requests a margin of at least 160 pixels for small pans. The grid handles wrapped longitudes and views across a pole. Wide views use the whole snapshot. The renderer retains the full record list for island colours, labels and hit testing.
 
 - **data/boundaries.js** stores snapshots keyed by year. Each record contains a name, border precision, label position and a list of polygons. Each polygon has one outer ring and optional holes. All vertices inherit the snapshot date. Early maps include cultural groups as well as states. Colors distinguish entries. Translucent fills can overlap, with a blurred edge for low precision. This is a visual convention, not a probability estimate.
 - **globe.js** combines screen-projected vector layers with geographic textures for satellite imagery and geological reconstructions. The labels and hit testing use the same camera coordinates. The browser opens these scripts directly from `index.html`, with no build or local server.
@@ -103,6 +115,12 @@ The historical snapshot loader builds dated regions on demand. Imported maps ret
 - The city ranges, people and event examples are editorial samples. City ranges describe selected coverage. Route lines connect milestones, not known paths. The Somme and Hiroshima circles are orientation aids, not measured battle or damage boundaries. Conflict coverage is limited to selected battles and campaigns.
 
 Run the model, geometry and layout tests with Node 20 or newer using `node --test tests/*.cjs`. For an optional browser check, install Python Playwright and its Chromium browser, then run `python3 scripts/check-browser.py`. It opens the local HTML file, searches for Darwin, visits dated stops, checks responsive layouts, switches epochs and exercises playback. For a browser check, open the file, switch through both views, search for the Somme, select 44 BCE, then step forward to 43 BCE.
+
+### A future reviewed database
+
+The current release runs entirely offline. For collaborative editing, give each observation or claim a stable ID, validity interval, source citation, licence and revision history. Keep observation dates separate from edit dates. Reviewers should be able to compare geometries, accept multiple supported interpretations and revert individual revisions. Snap only the edges that the reviewed records agree to share.
+
+Publish approved revisions as immutable, compressed snapshots behind a small versioned manifest. Start with whole dated maps. As coverage grows, subdivide dense maps into geographic cells with shared edge IDs. Load both surrounding dates, prefetch neighbouring cells and dates, and keep the last complete view while requests finish. Cancel stale requests during rapid scrubbing. A browser cache can serve repeated visits. Keep database and network access outside the drawing loop. Add a revision to shared links when the service supports pinned releases.
 
 ## Data sources and terms
 
@@ -160,9 +178,9 @@ In `campaigns.js`, `record` links dated Feature objects to parents, participants
 
 ### Journeys and infrastructure
 
-With **People** enabled, the ruler shows each person’s name above the visible portion of their life. Narrow screens can use a second row. Closely spaced observations merge visually at broad time scales. Search for a person and choose a dated stop in the detail panel to see individual observations.
+With **People** enabled, select a name above the ruler to centre the globe and open that life. Press Enter or Space on a focused name to do the same. Select it again to close the details. The current year stays fixed if the person was alive. Otherwise the viewer jumps to a residence or a middle stop. The same colour identifies the name, arcs, route and current position. Narrow screens can use a second row. Closely spaced observations merge visually at broad time scales. Search for a person and choose a dated stop in the detail panel to see individual observations.
 
-The atlas currently includes Darwin, Einstein, Leonardo da Vinci and Alexander the Great. `journeys.js` stores illustrative land and sea waypoints between each pair of milestones. They are cartographic guides, including inferred port transfers. Only dated stops are biographical observations. The renderer projects cubic Hermite splines around the date line and clips strokes against the physical shoreline and lakes. Run `python3 scripts/check-routes.py` from the repository with Shapely 2 and Node after changing the coastline or travel data. The check compares sampled routes to the modern atlas, including for ancient journeys.
+The atlas currently includes Darwin, Einstein, Leonardo da Vinci and Alexander the Great. `data/people.js` stores illustrative land and sea waypoints between each pair of milestones. They are cartographic guides, including inferred port transfers. Only dated stops are biographical observations. The renderer projects cubic Hermite splines around the date line and clips strokes against the physical shoreline and lakes. Run `python3 scripts/check-routes.py` from the repository with Shapely 2 and Node after changing the coastline or travel data. The check compares sampled routes to the modern atlas, including for ancient journeys.
 
 Under **Layers → Infrastructure**, Metro areas is an optional grey 2002–03 reference on any date. [Natural Earth urban areas](https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-urban-areas/) show dense settlement, distinct from administrative metropolitan boundaries. Canals are blue and appear in the opening year. [Natural Earth river and lake centrelines](https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-rivers-lake-centerlines/) provide Suez and Panama. The [Erie](https://www.canals.ny.gov/About/History), Kiel and Corinth corridors are hand-drawn approximations. Rebuild the static layers with `python3 scripts/infrastructure.py ne_50m_urban_areas.geojson ne_10m_rivers_lake_centerlines.geojson` using [Natural Earth public domain GeoJSON](https://github.com/nvkelso/natural-earth-vector/tree/master/geojson). Search canal names to centre the globe and enable their layer.
 
