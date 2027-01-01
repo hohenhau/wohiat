@@ -19,6 +19,7 @@ const {
   [
     'temporal',
     'morph',
+    'tests/support/field-morph',
     'data/boundaries',
     'data/central',
     'data/modern',

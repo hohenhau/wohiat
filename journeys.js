@@ -295,7 +295,7 @@ function lifeLegs(f) {
 }
 function visibleLegs(f, year, selected = false) {
   if (!f.visible(year)) return []
-  const index = f.coordinates.findLastIndex((p) => p.startTime <= year)
+  const index = f.stopIndex(year)
   const all = lifeLegs(f)
   // A final observation at the same address adds no journey.
   const previous = all.findLast((leg) => leg.index <= index)?.index
@@ -340,7 +340,7 @@ function drawLife(f, color) {
     }
     ctx.restore()
   }
-  const current = f.coordinates.findLastIndex((p) => p.startTime <= year)
+  const current = f.stopIndex(year)
   f.stops.forEach(({ point }, i) => {
     if (i === current || (!selected && Math.abs(i - current) > 1)) return
     const [x, y, z] = project(point.position)

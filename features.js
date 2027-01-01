@@ -40,17 +40,20 @@ class Feature extends Temporal {
         : this.coordinates[0].visible(time, this))
     )
   }
+  stopIndex(time) {
+    return this.coordinates.findLastIndex((point) => point.startTime <= time)
+  }
   location(time) {
     if (!this.visible(time)) return null
     if (this.shape !== 'route') return { position: this.coordinates[0].position, status: 'recorded' }
-    const i = this.coordinates.findLastIndex((p) => p.startTime <= time)
+    const i = this.stopIndex(time)
     const p = this.coordinates[i],
       next = this.coordinates[i + 1]
     if (p.visible(time, this)) return { position: p.position, status: 'recorded', point: p }
     if (this.movement === 'linear' && next) {
       // Interpolate across the shorter longitude arc and omit calendar year zero.
-      const axis = (t) => (t > 0 ? t - 1 : t)
-      const t = (axis(time) - axis(p.endTime)) / (axis(next.startTime) - axis(p.endTime))
+      const start = calendarIndex(p.endTime)
+      const t = (calendarIndex(time) - start) / (calendarIndex(next.startTime) - start)
       const dx = ((next.longitude - p.longitude + 540) % 360) - 180
       return {
         position: [

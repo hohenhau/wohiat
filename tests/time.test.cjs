@@ -1,4 +1,4 @@
-const modelSource = ['temporal', 'morph']
+const modelSource = ['temporal', 'morph', 'tests/support/field-morph']
   .map((n) => require('node:fs').readFileSync(__dirname + '/../' + n + '.js', 'utf8'))
   .join('\n')
 const test = require('node:test'),
@@ -10,7 +10,7 @@ const coastSource =
   fs.readFileSync(__dirname + '/../coast.js', 'utf8')
 const isLand = vm.runInNewContext(coastSource + '\n;isLand', { atob })
 const { shiftYear, geoConvert, seaDrop, fieldTween, describe } = vm.runInNewContext(
-  ['time', 'morph'].map((n) => fs.readFileSync(__dirname + '/../' + n + '.js', 'utf8')).join('\n') +
+  ['time', 'tests/support/field-morph'].map((n) => fs.readFileSync(__dirname + '/../' + n + '.js', 'utf8')).join('\n') +
     '\n;({shiftYear,geoConvert,seaDrop,fieldTween,describe})',
 )
 test('step across eras in either direction without year zero', () => {

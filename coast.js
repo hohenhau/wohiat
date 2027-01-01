@@ -1,4 +1,4 @@
-// The same equirectangular mask drives the shader, component matching and picking.
+// Retained for the field-morph comparison tests. The browser uses vector shorelines.
 function decodeCoast() {
   const spans = atob(coastSpans)
   const word = (i) => spans.charCodeAt(2 * i) | (spans.charCodeAt(2 * i + 1) << 8)

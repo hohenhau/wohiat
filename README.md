@@ -96,10 +96,13 @@ region.ringsAt(1851) // []
 The historical snapshot loader builds dated regions on demand. Imported maps retain their own outlines. They have not been manually reconciled into shared frontiers. The model stores uncertainty and control, while the existing map still styles borders using the source precision.
 
 - **data/boundaries.js** stores snapshots keyed by year. Each record contains a name, border precision, label position and a list of polygons. Each polygon has one outer ring and optional holes. All vertices inherit the snapshot date. Early maps include cultural groups as well as states. Colors distinguish entries. Translucent fills can overlap, with a blurred edge for low precision. This is a visual convention, not a probability estimate.
-- **globe.js** combines screen-projected vector layers with geographic textures for satellite imagery and geological reconstructions. The labels and hit testing use the same camera coordinates. **app.js** owns search, time scales, layer visibility and input.
+- **globe.js** combines screen-projected vector layers with geographic textures for satellite imagery and geological reconstructions. The labels and hit testing use the same camera coordinates. The browser opens these scripts directly from `index.html`, with no build or local server.
+- **app.js** coordinates startup, epochs, destinations and layer visibility. **search.js** resolves a result to a date, camera position and scale before the globe redraws. **details.js** follows a selected person or conflict as the date changes.
+- **time.js** supplies the calendar and geological scales. **timeline.js** draws the ruler, life arcs and names. **navigation.js** handles playback, dragging, keyboard controls and globe gestures. Drawing and pointer input share the same scale, including the step from 1 BCE to 1.
+- **morph.js** manages snapshot fades and political colours. The former distance-field renderer lives in `tests/support/field-morph.js`. Only regression tests load its raster coast mask.
 - The city ranges, people and event examples are editorial samples. City ranges describe selected coverage. Route lines connect milestones, not known paths. The Somme and Hiroshima circles are orientation aids, not measured battle or damage boundaries. Conflict coverage is limited to selected battles and campaigns.
 
-Run the included data checks with Node 20 or newer using `node --test tests/*.cjs`. For a browser check, open the file, switch through both views, search for the Somme, select 44 BCE, then step forward to 43 BCE.
+Run the model, geometry and layout tests with Node 20 or newer using `node --test tests/*.cjs`. For an optional browser check, install Python Playwright and its Chromium browser, then run `python3 scripts/check-browser.py`. It opens the local HTML file, searches for Darwin, visits dated stops, checks responsive layouts, switches epochs and exercises playback. For a browser check, open the file, switch through both views, search for the Somme, select 44 BCE, then step forward to 43 BCE.
 
 ## Data sources and terms
 
@@ -156,6 +159,8 @@ In `campaigns.js`, `record` links dated Feature objects to parents, participants
 `ControlLedger.set` records a sector, its effective January, related event, previous controller, new controller, geometry and display metadata. Each revision supersedes only that sector. A null controller retires the overlay. `ledger.at(year)` selects and caches active revisions for forward and backward navigation. Geometry is still stored as whole sector outlines. The 53 reference maps, WWII and Ukraine retain their existing renderers.
 
 ### Journeys and infrastructure
+
+With **People** enabled, the ruler shows each person’s name above the visible portion of their life. Narrow screens can use a second row. Closely spaced observations merge visually at broad time scales. Search for a person and choose a dated stop in the detail panel to see individual observations.
 
 The atlas currently includes Darwin, Einstein, Leonardo da Vinci and Alexander the Great. `journeys.js` stores illustrative land and sea waypoints between each pair of milestones. They are cartographic guides, including inferred port transfers. Only dated stops are biographical observations. The renderer projects cubic Hermite splines around the date line and clips strokes against the physical shoreline and lakes. Run `python3 scripts/check-routes.py` from the repository with Shapely 2 and Node after changing the coastline or travel data. The check compares sampled routes to the modern atlas, including for ancient journeys.
 

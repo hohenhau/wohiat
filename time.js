@@ -20,9 +20,29 @@ function geoConvert(value, inverse = false) {
   }
   return -total
 }
+// Calendar dates skip zero. Use consecutive positions for both the
+// ruler and dated routes so clicking one tick always advances one year.
+function calendarIndex(year) {
+  return year > 0 ? year - 1 : year
+}
 function shiftYear(value, delta) {
-  const axis = value > 0 ? value - 1 : value
-  return axis + delta + (axis + delta >= 0 ? 1 : 0)
+  const index = calendarIndex(value) + delta
+  return index < 0 ? index : index + 1
+}
+function boundedDate(value, mode, { start, end }) {
+  const date = Math.min(end, Math.max(start, Math.round(value)))
+  if (mode === 'human') return date || (value < 0 ? -1 : 1)
+  if (date < -100000) return Math.min(-100000, Math.round(date / 1e7) * 1e7)
+  return Math.round(date / 10) * 10
+}
+function format(v, m = mode) {
+  if (m === 'deep')
+    return !v
+      ? 'Present'
+      : Math.abs(v) >= 1000000
+        ? +(Math.abs(v) / 1e6).toFixed(2) + ' Ma'
+        : Math.abs(Math.round(v)).toLocaleString('en-US') + ' BP'
+  return Math.abs(v).toLocaleString('en-US') + (v < 0 ? ' BCE' : '')
 }
 // Illustrative meters below present. North Sea timing is calibrated to the
 // modern bathymetric sill, not a local glacial isostatic adjustment model.

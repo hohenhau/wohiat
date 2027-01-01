@@ -279,7 +279,6 @@ function invert(x, y) {
   ]
 }
 const colors = { cities: '#ffdb93', events: '#ff896f', wars: '#ff8277', people: '#baadff' }
-let selectedLife = null
 function draw() {
   if (!r) return
   const level = Number(zoom.toFixed(1)) + '×'

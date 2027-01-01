@@ -216,13 +216,17 @@ class Region extends Temporal {
   }
 }
 
-// The 1920 source contains a second mainland copied from the 1938 map.
-// Even-odd fill would cancel the shared interior. Keep the contemporary
-// mainland and island records together, with one label and pick target.
+// Keep the raw source immutable. Rendering and search share one normalized
+// set of rows per snapshot, including the expensive 1920 duplicate check.
+const correctedSnapshots = new Map()
 function snapshotRows(time) {
-  const rows = boundaries[time]
-  // Normalize the spelling in legacy snapshots as well as future builds.
-  for (const row of rows) if (row[0] === 'Burgandy') row[0] = 'Burgundy'
+  if (!correctedSnapshots.has(time)) correctedSnapshots.set(time, normalizeSnapshot(time))
+  return correctedSnapshots.get(time)
+}
+function normalizeSnapshot(time) {
+  const rows = boundaries[time].map((row) =>
+    row[0] === 'Burgandy' ? ['Burgundy', ...row.slice(1)] : row,
+  )
   if (
     [1994, 2000, 2010].includes(time) &&
     typeof swissMainland !== 'undefined' &&
@@ -235,9 +239,11 @@ function snapshotRows(time) {
   }
   if (![1914, 1920, 1930].includes(time)) return rows
   const source = time === 1914 ? 'Russian Empire' : time === 1920 ? 'USSR' : 'White Russia'
-  const duplicate = time === 1920 ? boundaries[1938]?.find((row) => row[0] === 'USSR')?.[3] : null
+  // The 1920 source also includes a mainland copied from the 1938 map.
+  const duplicate =
+    time === 1920 ? JSON.stringify(boundaries[1938]?.find((row) => row[0] === 'USSR')?.[3]) : null
   const members = rows.filter(
-    (row) => row[0] === source && (!duplicate || JSON.stringify(row[3]) !== JSON.stringify(duplicate)),
+    (row) => row[0] === source && (!duplicate || JSON.stringify(row[3]) !== duplicate),
   )
   if (!members.length) return rows
   const merged = [
