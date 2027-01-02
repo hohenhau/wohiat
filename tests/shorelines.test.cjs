@@ -6,6 +6,7 @@ const { snapshotRows, coastRows, shoreFrames, islandLabelRows, islandHistory } =
   [
     'data/boundaries',
     'data/modern',
+    'data/central',
     'data/interwar',
     'data/sudan',
     'temporal',
@@ -35,9 +36,9 @@ test('coastal joins match their source rings and leave source data and holes int
   }
 })
 
-test('old maps and mismatched records never receive a modern shore edit', () => {
-  const rows = snapshotRows(1715)
-  assert.equal(coastRows(rows, 1715), rows)
+test('maps without precise territories and mismatched records never receive a shore edit', () => {
+  const rows = snapshotRows(1400)
+  assert.equal(coastRows(rows, 1400), rows)
   const [index] = shoreFrames[1920][0]
   const changed = snapshotRows(1920).slice()
   changed[index] = ['Different territory', ...changed[index].slice(1)]

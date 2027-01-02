@@ -1,4 +1,4 @@
-"""Precompute narrow coastal joins once, in map coordinates, for recent frames."""
+"""Precompute narrow seam repairs in geographic coordinates, independent of the camera."""
 from collections import defaultdict
 from difflib import SequenceMatcher
 import json
@@ -13,12 +13,22 @@ from shapely.geometry import Polygon
 root = Path(__file__).resolve().parents[1]
 data = root / 'data'
 # Use the same corrected rows as the offline viewer, before screen projection.
-source = """
-const fs=require('fs'),vm=require('vm')
-const rows=vm.runInNewContext(['data/boundaries','data/modern','data/interwar','data/sudan','temporal']
-.map(f=>fs.readFileSync(f+'.js','utf8')).join('\\n')+
-';Object.fromEntries(snapshotDates().filter(t=>t>=1878).map(t=>[t,snapshotRows(t)]))')
-console.log(JSON.stringify(rows))
+source = r"""
+const fs = require('fs'), vm = require('vm')
+const files = [
+  'data/boundaries', 'data/modern', 'data/interwar', 'data/sudan',
+  'data/central', 'data/homelands', 'temporal', 'territories'
+]
+const api = vm.runInNewContext(files.map(f => fs.readFileSync(f + '.js', 'utf8')).join('\n') +
+  ';({snapshotDates, snapshotRows, homelandRows, territoryRecord, isCulturalRegion})')
+const maps = {}
+for (const date of api.snapshotDates()) {
+  const rows = api.homelandRows(api.snapshotRows(date), date).map(row =>
+    api.territoryRecord(row).independent || api.isCulturalRegion(row[0])
+      ? [row[0], 0, ...row.slice(2)] : row)
+  if (rows.some(row => row[1] === 3)) maps[date] = rows
+}
+console.log(JSON.stringify(maps))
 """
 maps = json.loads(subprocess.check_output(['node', '-e', source], cwd=root))
 rings = (data/'atlas.js').read_text().split('id="shore" d="')[1].split('"')[0].split('Z')
@@ -54,7 +64,23 @@ def repair(year, rows):
     shapes = np.array([poly if poly.is_valid else poly.buffer(0) for _, _, poly in items])
     tree = s.STRtree(shapes)
     whole = {k for group in links['2010' if year == '2012' else year].values() for k in group}
+    # Never infer ownership from a neighbouring island. Older frames use
+    # a tighter tolerance than modern maps, as in the detailed viewer.
+    limit = .517 if int(year) >= 1878 else .22
     patches = defaultdict(list)
+    trims = defaultdict(list)
+    eligible = [rows[i][1] == 3 and poly.is_valid and not poly.interiors
+                for i, j, poly in items]
+    # Remove thin overlaps only between two precise exterior rings. Never
+    # erase a small holding or modify an enclave or a disputed claim.
+    for a, b in zip(*tree.query(shapes, predicate='overlaps')):
+        if a >= b or not (eligible[a] and eligible[b]):
+            continue
+        overlap = shapes[a].intersection(shapes[b])
+        if (overlap.area < .00001 or overlap.area > .1 * min(shapes[a].area, shapes[b].area)
+                or not overlap.buffer(-.055).is_empty):
+            continue
+        trims[b].extend(p for p in s.get_parts(overlap) if p.area > 0)
     for k, shore in enumerate(land):
         if k in whole or shore.area < 2 or k == 0:
             continue
@@ -62,21 +88,33 @@ def repair(year, rows):
         if not len(occupied):
             continue
         free = s.get_parts(shore.difference(s.union_all(shapes[occupied])))
-        # Exclude inland gaps and components too small to see at regional zoom.
-        free = free[s.area(free) >= .008]
+        # Keep small inland seams, but leave broad interiors alone.
+        free = free[s.area(free) >= .001]
         if not len(free):
             continue
-        free = free[s.dwithin(free, shore.boundary, 1e-7)]
+
         left, right = tree.query(free, predicate='dwithin', distance=1e-7)
-        counts = np.bincount(left)
+        neighbours = defaultdict(list)
         for a, b in zip(left, right):
+            neighbours[a].append(b)
+        for a, owners in neighbours.items():
             gap = free[a]
-            i, j, original = items[b]
-            if (counts[a] != 1 or rows[i][1] != 3 or not original.is_valid or
-                    gap.interiors or gap.area > .22 * gap.length):
+            if gap.interiors or gap.area > .22 * gap.length:
                 continue
-            # At most the existing 0.22 * 2.35 degree coastal tolerance.
-            if not s.dwithin(original, s.points(gap.exterior.coords), .517).all():
+            if len(owners) > 1:
+                if (len(owners) > 5 or not all(eligible[b] for b in owners)
+                        or not gap.buffer(-.11).is_empty):
+                    continue
+                contacts = [(gap.intersection(shapes[b]).length, b) for b in owners]
+                length, b = max(contacts)
+                if length > 0 and s.dwithin(shapes[b], s.points(gap.exterior.coords), .22).all():
+                    patches[b].append(gap)
+                continue
+            b = owners[0]
+            i, j, original = items[b]
+            if (rows[i][1] != 3 or not original.is_valid or gap.area < .008
+                    or gap.distance(shore.boundary) >= 1e-7
+                    or not s.dwithin(original, s.points(gap.exterior.coords), limit).all()):
                 continue
             # A small overshoot puts the simplified line offshore. Final clipping
             # uses the actual SVG outline. Reject contact with any other owner.
@@ -90,9 +128,12 @@ def repair(year, rows):
                     continue
             patches[b].append(pad)
     results = []
-    for b, pieces in patches.items():
+    for b in sorted(patches.keys() | trims.keys()):
+        pieces = patches[b]
         i, j, original = items[b]
         updated = s.union_all([original, *pieces], grid_size=.001)
+        if b in trims:
+            updated = s.difference(updated, s.union_all(trims[b]), grid_size=.001)
         if updated.geom_type != 'Polygon':
             continue
         # Reject any newly enclosed enclave. Tiny offshore holes from padding

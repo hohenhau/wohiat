@@ -224,6 +224,7 @@ def check(page):
     assert '9 August 1945' in page.locator('#detail').text_content()
     page.locator('#detail button').first.click()
     check_river_borders(page)
+    check_pan(page)
     check_capture(page)
     assert not errors, errors
 
@@ -269,6 +270,40 @@ def check_river_borders(page):
             return checks
         }''', [reach,river,banks])
         assert all(count>10 and missed==0 for count,missed in result), (river,result)
+
+
+def check_pan(page):
+    # Drag across several old cache boundaries, then release. Settling
+    # must leave both the shoreline and political geometry untouched.
+    page.evaluate("switchTo('human',{date:1919,center:[10,49],magnification:10})")
+    x, y = page.evaluate('[cx, cy]')
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + 265, y + 15, steps=9)
+    page.wait_for_function('!cameraFrame')
+    page.evaluate('window.beforeRelease = [lon,lat,shorePath,regions.map(a=>a.path)]')
+    page.mouse.up()
+    page.wait_for_function('!navigating && !cameraFrame')
+    assert page.evaluate('''() => {
+        const [x,y,shore,paths] = window.beforeRelease
+        return x<9 && y>49 && x===lon && y===lat && shore===shorePath &&
+            paths.length===regions.length && paths.every((path,i)=>path===regions[i].path)
+    }''')
+    # Compare indexed shores with full-detail D3 around the limb, at
+    # high latitude, over open water, and on a continental close-up.
+    for zoom, center in [(1,[10,48]), (2,[-41,74]), (5,[175,60]), (32,[7.88,48.2])]:
+        misses = page.evaluate('''([magnification,center]) => {
+            switchTo('human',{date:2010,center,magnification})
+            const full = projectedPath(physicalData.shore)
+            let missed=0
+            for(let x=10;x<innerWidth;x+=37) for(let y=10;y<innerHeight;y+=41) {
+                if(!invert(x,y)) continue
+                const inside = path=>physicalInk.isPointInPath(path,x*dpr,y*dpr,'evenodd')
+                if(inside(full)!==inside(shorePath)) missed++
+            }
+            return missed
+        }''', [zoom,center])
+        assert misses <= 4, (zoom, center, misses)
 
 
 def check_capture(page):

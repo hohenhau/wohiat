@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const ClipperLib = require('../vendor/clipper.js')
 const { joinGaps, units, sharedBends, ringPath } = require('node:vm').runInNewContext(
   require('node:fs').readFileSync(__dirname + '/../joins.js', 'utf8') +
+    require('node:fs').readFileSync(__dirname + '/support/projected-joins.js', 'utf8') +
     ';({joinGaps,units,sharedBends,ringPath})',
   {
     ClipperLib,
@@ -102,4 +103,21 @@ test('independent outlines keep their original overlap during display cleanup', 
   joinGaps([a, b], [rect(0, 100)], 6)
   assert.equal(JSON.stringify(b.rings), before)
   assert.ok(has(a, 54.5) && has(b, 54.5))
+})
+test('a shared corner gradually straightens as the camera moves past the length cutoff', () => {
+  const corner = (length) => {
+    const pt = (x, y) => ({ X: x * units, Y: y * units })
+    const a = pt(-length, 0),
+      b = pt(0, 0),
+      c = pt(20, 15)
+    return (
+      sharedBends([{ rings: [[a, b, c, pt(0, 30)]] }, { rings: [[c, b, a, pt(0, -30)]] }], 30).get(
+        '0,0',
+      ) ?? 0
+    )
+  }
+  assert.ok(corner(34) > corner(38))
+  assert.ok(corner(38) > corner(40))
+  assert.ok(corner(40) > 0)
+  assert.equal(corner(41), 0)
 })

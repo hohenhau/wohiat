@@ -2,23 +2,6 @@
 // Cache projected paths for just the current view and nearby time frames.
 const islandViews = new Map()
 let islandHits = []
-// Limit projection work to islands within the visible spherical cap.
-// A bounding radius keeps partially visible islands at the screen edges.
-const islandBounds = new WeakMap()
-function islandVisible(polygon, radius) {
-  if (radius >= Math.PI / 2) return true
-  let bound = islandBounds.get(polygon)
-  if (!bound) {
-    const ring = polygon[0],
-      center = ring[0]
-    let span = 0
-    for (const p of ring) span = Math.max(span, d3.geoDistance(center, p))
-    bound = { center, span }
-    islandBounds.set(polygon, bound)
-  }
-  return d3.geoDistance([lon, lat], bound.center) <= radius + bound.span
-}
-
 // A dated transfer supersedes a long map fade. Both frames consult
 // the same timeline, using January 1 for the selected year.
 const islandPeriods = new Map()
@@ -30,23 +13,18 @@ function islandTransfer(id, year) {
 function islandView(date) {
   if (islandViews.has(date)) return islandViews.get(date)
   const groups = []
-  const radius = Math.asin(
-    Math.min(1, (Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy)) + 4) / r),
-  )
   for (const [key, ids] of Object.entries(atlasData.territories.readIslands(date))) {
     const estimated = key.endsWith('|~')
     const [name, owner = name] = key.replace(/\|~$/, '').split('|')
     const parts = new Map()
     for (const id of ids) {
-      const polygon = physicalData.shore.coordinates[id]
-      if (!islandVisible(polygon, radius)) continue
+      const polygon = projectedIslands.get(id)
+      if (!polygon) continue
       const transfer = islandPeriods.has(id) ? id : null
-      if (!parts.has(transfer)) parts.set(transfer, [])
-      parts.get(transfer).push(polygon)
+      if (!parts.has(transfer)) parts.set(transfer, new Path2D())
+      parts.get(transfer).addPath(polygon)
     }
-    for (const [transfer, coordinates] of parts) {
-      const rings = projectRings({ type: 'MultiPolygon', coordinates })
-      if (!rings.length) continue
+    for (const [transfer, path] of parts) {
       const affiliation = Territory.forRegion(owner, date)
       const region = new Region({
         id: 'islands/' + date + '/' + key,
@@ -56,7 +34,7 @@ function islandView(date) {
         startTime: date,
         endTime: date,
       })
-      groups.push({ region, owner, estimated, transfer, path: ringPath(rings) })
+      groups.push({ region, owner, estimated, transfer, path })
     }
   }
   if (islandViews.size >= 3) islandViews.delete(islandViews.keys().next().value)

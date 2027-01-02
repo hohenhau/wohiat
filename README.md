@@ -181,11 +181,9 @@ The atlas treats a change in the system of government as a reason to change colo
 
 ### Coastlines in the Human Epoch
 
-From 1878 onwards, precomputed edits in `data/shorelines.js` close narrow coastal gaps at all zoom levels. Run `python3 scripts/shorelines.py` with Shapely 2, NumPy and Node after rebuilding island links or changing boundary frames. The script extends a single high-precision territory to the physical shoreline where the gap touches only that territory. It skips competing claims and wide gaps. The viewer applies the edits once per cached snapshot and clips the result to shore.
+The build repairs narrow seams in geographic coordinates and stores the changes in `data/shorelines.js`. Run `python3 scripts/shorelines.py` with Shapely 2, NumPy and Node after rebuilding island links or changing boundary frames. The viewer applies the edits once per cached snapshot. Moving the camera never reassigns land.
 
-At close zoom, `joins.js` repairs narrow seams in each projected map before blending. It fills strips of uncovered land touching an existing political area and trims small overlaps between adjacent polygons. Stronger fills get priority, with source order breaking ties. This is a visual approximation. Narrow neutral zones may be obscured and wider gaps can remain. Source records are unchanged.
-
-The tolerance is 0.22° at the centre of the view. For performance the repair runs when this spans at least five CSS pixels and the padded working shoreline has at most 5,000 vertices after optional subpixel simplification. Wider or particularly complex views retain ordinary vector clipping.
+The build skips disputed, cultural and low-precision outlines. It trims small slivers where precise territories overlap and assigns narrow gaps to the neighbour with the longest shared edge if the entire gap is within 0.22° of that neighbour. For coastal gaps touching one territory, the tolerance increases to 0.517° from 1878. The SVG coastline clips the fills. These are cartographic approximations. Narrow neutral zones may be obscured and ambiguous or wider gaps can remain.
 
 Where two political areas share matching edges, short bends use matching quadratic Bézier curves. Junctions, long edges and sharp corners stay fixed. Picking follows these paths. Source precision 1 and 2 fills fade at the edges, with a broader gradient for level 1. Level 3 retains a crisp outline. Gradient width is a display convention, not a measured error range. Selection uses the underlying boundary within the gradient.
 
@@ -194,7 +192,7 @@ Political fills, outlines and picking share the projected SVG shoreline and lake
 
 ### Camera motion and country colours
 
-Drag, pinch and wheel inputs share one update per animation frame. A simplified coastline and terrain preview skips polygon repairs while moving. After 140 ms of inactivity the atlas projects the original vectors and restores shared curves and gap repairs. Toggling terrain reuses the political layer.
+Drag, pinch and wheel inputs share one update per animation frame. The same paths are used throughout a drag and after release. `outlines.js` indexes physical rings on the sphere and skips off-screen sections. Small visible rings use a direct orthographic rotation when the projected curve error is below a quarter pixel. Other rings use D3 clipping with subpixel detail reduced according to zoom. The island layer reuses the projected shore paths. The old screen-space joins and Clipper are retained for comparison tests only.
 
 Run `python3 scripts/neighbours.py` with Shapely 2 and Node after changing boundaries or affiliations. It considers the union of neighbouring owners across all base dates, including near misses up to 0.075 degrees. It preserves designated colours, chooses alternatives for similar neighbours and checks for exact collisions. This checks base colours. Geographic overlays, terrain and colour fades can affect visual contrast.
 
@@ -225,7 +223,5 @@ For the Napoleonic period, use the [Duchy of Warsaw](https://www.napoleon.org/en
 ### Reading the globe and time scale
 
 The multiplier between the zoom buttons measures globe magnification relative to the default 1× view. In the Human Epoch, faded ticks and dates extend past the browser’s current calendar year for context. The slider, date input and playback stop at that year. The underlying data still has its own coverage dates.
-
-In detailed views, recent snapshots (1878 onward) and dense coastlines use a spatial index to identify the territories directly touching each uncovered strip. Wider coastal matching is restricted to recent maps. The renderer excludes disconnected islands and avoids filling broad interiors. Detailed views keep the snapped borders and coastlines in geographic coordinates with a margin around the viewport. Small pans reproject those coordinates. Larger movements, zoom changes and release rebuild the joins. World-scale previews can still show gaps. These repairs adjust the display and hit testing, without establishing historical claims.
 
 The 1994, 2000 and 2010 source files have identical unnamed mainland polygons covering Switzerland. Rebuild the supplemental row with `python3 scripts/modern.py /path/to/history` using the same Historical Basemaps files as the main import.

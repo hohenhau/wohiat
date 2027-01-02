@@ -42,8 +42,14 @@ const rivers = atlasData.geography.rivers.map(([name, km, lines]) => {
   const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
   path.dataset.name = name
   riverLayer.append(path)
-  return { name, km, segments, geometry, path, sampled }
+  // At world scale a single angular bound excludes rivers wholly behind the globe.
+  const center = coordinates[0][0]
+  let span = 0
+  for (const line of coordinates)
+    for (const point of line) span = Math.max(span, d3.geoDistance(center, point))
+  return { name, km, segments, geometry, path, sampled, center, span }
 })
+const riverGrid = new RegionGrid(rivers, ({ geometry }) => d3.geoBounds(geometry))
 let riverView
 function drawRivers() {
   const visible = mode === 'human' && layers.rivers
@@ -53,7 +59,17 @@ function drawRivers() {
   if (riverView === viewKey) return
   riverView = viewKey
   const width = clamp(0.78 + 0.46 * Math.log2(Math.max(1, r / 300)), 0.78, 3.3)
-  for (const { geometry, path, km, sampled } of rivers) {
+  const bounds = viewBounds(lon, lat, r, cx, Math.max(cy, innerHeight - cy), 64)
+  const nearby = bounds && riverGrid.query(bounds)
+  const cameraPoint = [lon, lat]
+  for (const river of rivers) {
+    const { geometry, path, km, sampled } = river
+    if (
+      nearby ? !nearby.has(river) : d3.geoDistance(cameraPoint, river.center) > Math.PI / 2 + river.span
+    ) {
+      if (path.hasAttribute('d')) path.removeAttribute('d')
+      continue
+    }
     const lines = []
     // D3 splits lines at the horizon and viewport before spline fitting.
     trace.context({
@@ -65,6 +81,20 @@ function drawRivers() {
       },
     })(geometry)
     // Already-sampled courses share the exact polyline used for map fills.
+    // Preserve both endpoints of clipped lines. Fitting cubic commands to
+    // subpixel meanders adds thousands of invisible controls at world scale.
+    if (!sampled && r < 2000) {
+      for (const line of lines) {
+        let n = 1
+        for (let i = 1; i < line.length; i++) {
+          const [x, y] = line[i],
+            last = line[n - 1]
+          if (i === line.length - 1 || (x - last[0]) ** 2 + (y - last[1]) ** 2 >= 0.55 ** 2)
+            line[n++] = line[i]
+        }
+        line.length = n
+      }
+    }
     const d = sampled
       ? lines.map((line) => 'M' + line.map(([x, y]) => x.toFixed(3) + ',' + y.toFixed(3)).join('L'))
       : lines.map(riverSpline)

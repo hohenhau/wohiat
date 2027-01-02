@@ -1,3 +1,9 @@
+function isCulturalRegion(name) {
+  return /hunter|gather|tribe|forest|paleo|mesolithic|neolithic|australian|pastoral|taiga|shellfish|finn[o]|pampas|plain bison|cereal farmers/i.test(
+    name,
+  )
+}
+
 // The fifth field is optional editorial metadata. Precision alone never proves
 // a border is historically correct. Preserve dissenting sources as separate rows.
 function territoryRecord([name, precision, point, parts, evidence = {}]) {

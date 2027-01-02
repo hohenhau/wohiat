@@ -2,9 +2,10 @@
 const ruler = $('#ruler')
 let speed = 1,
   timer
-// Coalesce input to one preview per display frame. The settled frame restores
-// full coast detail and clipping before any point selection.
-let cameraFrame = 0,
+// Coalesce input to one draw per display frame. A drag and its final
+// position always use the same geography and the same projection.
+let navigating = false,
+  cameraFrame = 0,
   cameraTimer
 function previewCamera() {
   clearTimeout(cameraTimer)
@@ -19,10 +20,12 @@ function previewCamera() {
 function settleCamera() {
   clearTimeout(cameraTimer)
   if (!cameraFrame && !navigating) return
-  cancelAnimationFrame(cameraFrame)
-  cameraFrame = 0
   navigating = false
-  draw()
+  if (cameraFrame) {
+    cancelAnimationFrame(cameraFrame)
+    cameraFrame = 0
+    draw()
+  }
   timeline()
 }
 function magnify(factor, continuous = false) {
