@@ -287,6 +287,16 @@ function regionPaths(records, date) {
     )
   }
   const bends = !navigating && joinLimit >= 2 ? sharedBends(entries, (r * Math.PI) / 180) : null
+  // The river is already a spline. Don't round its bends a second time.
+  if (bends?.size) {
+    for (const record of records) {
+      if (!record.riverPoints || (visible && !visible.has(record))) continue
+      for (const point of record.riverPoints) {
+        const [x, y] = projection(point)
+        bends.delete(Math.round(x * units) + ',' + Math.round(y * units))
+      }
+    }
+  }
   for (const entry of entries) {
     entry.path = ringPath(entry.rings, entry.culture || entry.independent ? null : bends)
     delete entry.rings

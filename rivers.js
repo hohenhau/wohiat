@@ -33,17 +33,16 @@ function riverSpline(points) {
 }
 const riverLayer = document.querySelector('#rivers')
 const rivers = atlasData.geography.rivers.map(([name, km, lines]) => {
-  const segments = lines.map((line, i) =>
-    riverSegment('river/' + name + '/' + i, line === rhineSource ? rhineCurve : line),
+  const sampled = lines.some((line) => waterways.curves.has(line))
+  const coordinates = lines.map(
+    (line) => waterways.curves.get(line) ?? (sampled ? smoothLeg(line, 6) : line),
   )
-  const geometry = {
-    type: 'MultiLineString',
-    coordinates: segments.map((segment) => segment.coordinates.map((point) => point.position)),
-  }
+  const segments = coordinates.map((line, i) => riverSegment('river/' + name + '/' + i, line))
+  const geometry = { type: 'MultiLineString', coordinates }
   const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
   path.dataset.name = name
   riverLayer.append(path)
-  return { name, km, segments, geometry, path }
+  return { name, km, segments, geometry, path, sampled }
 })
 let riverView
 function drawRivers() {
@@ -54,7 +53,7 @@ function drawRivers() {
   if (riverView === viewKey) return
   riverView = viewKey
   const width = clamp(0.78 + 0.46 * Math.log2(Math.max(1, r / 300)), 0.78, 3.3)
-  for (const { geometry, path, km } of rivers) {
+  for (const { geometry, path, km, sampled } of rivers) {
     const lines = []
     // D3 splits lines at the horizon and viewport before spline fitting.
     trace.context({
@@ -65,7 +64,11 @@ function drawRivers() {
         lines.at(-1).push([x, y])
       },
     })(geometry)
-    path.setAttribute('d', lines.map(riverSpline).join(''))
+    // Already-sampled courses share the exact polyline used for map fills.
+    const d = sampled
+      ? lines.map((line) => 'M' + line.map(([x, y]) => x.toFixed(3) + ',' + y.toFixed(3)).join('L'))
+      : lines.map(riverSpline)
+    path.setAttribute('d', d.join(''))
     path.setAttribute('stroke-width', width * clamp(Math.sqrt(km / 2600), 0.8, 1.3))
   }
 }

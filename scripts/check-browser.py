@@ -218,8 +218,57 @@ def check(page):
         return missed
     }""")
     assert not missed, missed
+    search('Nagasaki')
+    assert date() == 1945
+    assert page.locator('#detail h2').text_content() == 'Atomic bombing of Nagasaki'
+    assert '9 August 1945' in page.locator('#detail').text_content()
+    page.locator('#detail button').first.click()
+    check_river_borders(page)
     check_capture(page)
     assert not errors, errors
+
+
+def check_river_borders(page):
+    # Check the final SVG and both actual canvas outlines, including after
+    # a short pan. Hiding the blue stroke must not change the political line.
+    for reach, river, banks in [
+        ('upper', 'Rhine', ['France', 'Germany']),
+        ('silistra', 'Danube', ['Romania', 'Bulgaria']),
+        ('laredo', 'Rio Grande', ['United States', 'Mexico']),
+    ]:
+        result = page.evaluate('''([reach,river,banks]) => {
+            const arc = waterways.paths.get(reach)
+            const center = arc[Math.floor(arc.length/2)]
+            layers.borders = layers.rivers = true
+            switchTo('human',{date:2010,center,magnification:32})
+            const svg = rivers.find(r => r.name===river).path
+            const checks = []
+            function check() {
+                const borders = banks.map(name => regions.find(a=>a.name===name))
+                let count = 0, missed = 0
+                for(const p of arc.slice(1,-1)) {
+                    const [x,y] = projection(p)
+                    if(x<10 || y<10 || x>innerWidth-10 || y>innerHeight-10) continue
+                    count++
+                    if(layers.rivers && !svg.isPointInStroke(new DOMPoint(x,y))) missed++
+                    if(!borders.every(a => politicalInk.isPointInStroke(a.path,x*dpr,y*dpr))) missed++
+                }
+                checks.push([count,missed])
+            }
+            check()
+            navigating = true
+            lon += .12
+            draw()
+            check()
+            navigating = false
+            layers.rivers = false
+            draw()
+            check()
+            layers.rivers = true
+            draw()
+            return checks
+        }''', [reach,river,banks])
+        assert all(count>10 and missed==0 for count,missed in result), (river,result)
 
 
 def check_capture(page):

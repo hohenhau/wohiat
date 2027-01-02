@@ -136,12 +136,9 @@ function mapSources(area, period, plan) {
       'Natural Earth · Land outlines',
       'https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-land/',
     ])
-  if (
-    area.date >= 1945 &&
-    ['Germany', 'France', 'Switzerland', 'West Germany', 'Liechtenstein'].includes(area.name)
-  )
+  if (area.evidence?.river)
     sources.push([
-      'Natural Earth · Rhine alignment',
+      'Natural Earth · ' + area.evidence.river + ' alignment',
       'https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-rivers-lake-centerlines/',
     ])
   const references = period.sources.map((key) => dateReferences[key])

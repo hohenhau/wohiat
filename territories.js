@@ -17,7 +17,7 @@ function territoryRecord([name, precision, point, parts, evidence = {}]) {
 
 // Match exact exterior edges within one date. Don't weld nearby vertices.
 // Count all occurrences first so a third claim cannot be paired by input order.
-function buildTerritories(rows, date) {
+function buildTerritories(rows, date, riverPoints) {
   const records = rows.map(territoryRecord)
   if (records.every((record) => record.independent)) return records
   const edges = new Map()
@@ -44,13 +44,22 @@ function buildTerritories(rows, date) {
   const vertices = new Map()
   function vertex(point) {
     const key = String(point)
-    if (!vertices.has(key)) vertices.set(key, Object.freeze([...point]))
+    if (!vertices.has(key)) vertices.set(key, riverPoints?.get(key) ?? Object.freeze([...point]))
     return vertices.get(key)
   }
   for (const [key, edge] of edges) {
     if (!edge?.other) continue
     const coordinates = Object.freeze([vertex(edge.a), vertex(edge.b)])
     const segment = Object.freeze({ id: date + '/' + key, coordinates })
+    // Only the first traversal needs to protect a shared bend. The path
+    // renderer uses one table of screen positions for the entire snapshot.
+    if (riverPoints) {
+      for (const point of coordinates) {
+        if (riverPoints.get(String(point)) !== point) continue
+        edge.record.riverPoints ??= new Set()
+        edge.record.riverPoints.add(point)
+      }
+    }
     edge.record.shared.push({ part: edge.part, index: edge.i, segment, reversed: false })
     edge.other.record.shared.push({
       part: edge.other.part,
@@ -116,7 +125,7 @@ function coastRows(rows, date) {
   return corrected
 }
 
-function territoryStore(dates, readRows, readIslands, prepareRows) {
+function territoryStore(dates, readRows, readIslands, prepareRows, riverPoints) {
   const cache = new Map()
   return {
     dates,
@@ -130,7 +139,7 @@ function territoryStore(dates, readRows, readIslands, prepareRows) {
         const rows = prepared.map((row, i) =>
           row !== source[i] && territoryRecord(source[i]).independent ? source[i] : row,
         )
-        records = buildTerritories(rows, date)
+        records = buildTerritories(rows, date, riverPoints)
       }
       cache.delete(date)
       cache.set(date, records)

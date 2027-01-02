@@ -70,3 +70,17 @@ test('the physical map is an SVG with independent terrain and water', () => {
     assert.ok(svg.includes('id="' + layer + '"'))
   assert.doesNotMatch(svg, /<image|data:image/)
 })
+test('both 1945 bombings appear as separate dated events with schematic areas', () => {
+  const events = features.filter((f) => f.name.startsWith('Atomic bombing of '))
+  assert.equal(events.length, 2)
+  for (const [city, day] of [
+    ['Hiroshima', 6],
+    ['Nagasaki', 9],
+  ]) {
+    const f = events.find((item) => item.name.endsWith(city))
+    assert.ok(f.visible(1945) && !f.visible(1944) && !f.visible(1946))
+    assert.equal(f.layer, 'events')
+    assert.equal(f.shape, 'area')
+    assert.ok(f.note.startsWith(day + ' August 1945') && f.note.includes('2 km'))
+  }
+})

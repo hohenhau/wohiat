@@ -69,6 +69,7 @@ function openSearch() {
               'Battle of the Somme',
               'Charles Darwin',
               'Atomic bombing of Hiroshima',
+              'Atomic bombing of Nagasaki',
               'Assassination of Franz Ferdinand',
               'Rome',
             ].includes(f.name),

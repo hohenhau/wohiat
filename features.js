@@ -172,6 +172,14 @@ event(
   '6 August 1945 · A 2 km circle for orientation only. It does not model damage or exposure.',
   2,
 )
+event(
+  'Atomic bombing of Nagasaki',
+  1945,
+  129.863,
+  32.773,
+  '9 August 1945 · A 2 km circle for orientation only. It does not model damage or exposure.',
+  2,
+)
 event('Eruption of Vesuvius', 79, 14.43, 40.82, 'The eruption buried Pompeii and Herculaneum.')
 event('Assassination of Julius Caesar', -44, 12.477, 41.895, '15 March 44 BCE · Rome.')
 event(

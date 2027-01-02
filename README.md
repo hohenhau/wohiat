@@ -22,9 +22,15 @@ The SVG is embedded as text in `data/atlas.js` for offline use. On camera change
 
 To regenerate, run `scripts/atlas.py` with Python, shapely, Pillow, numpy and contourpy from the folder containing the zoom 4 Mapzen tiles described below. Save the [Natural Earth 10m land](https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_land.geojson) file as land.json, and the [Natural Earth GeoJSON](https://github.com/nvkelso/natural-earth-vector/tree/master/geojson) ne_50m_lakes, ne_50m_glaciated_areas and ne_50m_geography_regions_polys files as lakes.json, glaciated_areas.json and geography_regions_polys.json. Natural Earth data is public domain. The terrain contours use [Mapzen elevation tiles](https://registry.opendata.aws/terrain-tiles/) with [these credits](data/terrain-credits.md).
 
+The 1945 Events layer includes Hiroshima and [Nagasaki](https://nagasakipeace.jp/ruins.html). The 2 km circles show the approximate locations for orientation only. They do not model damage or exposure.
+
 ## Rivers
 
-**Rivers** toggles a blue SVG layer above territories and below markers and labels in the Human Epoch. Courses are modern references throughout that epoch. Camera changes reproject the lines and fit cubic splines through the visible points. Where source coordinates match, rivers and borders reuse the same undated coordinate. A border can use a river segment in either direction. A nearby river alone does not establish a historical boundary.
+**Rivers** toggles a blue SVG layer above territories and below markers and labels in the Human Epoch. Courses are modern references throughout that epoch. The viewer samples linked river courses once and shares their immutable coordinates with both banks. Other rivers use splines fitted to visible points. Turning off Rivers hides only the blue stroke.
+
+`data/river-borders.js` defines named reaches by their river and endpoint coordinates, plus dated links to polygon rings. Each bank can traverse a reach in either direction. A leading minus sign reverses it. A `keep` pair retains the indicated span of the original ring. For a paired group, all banks must match the source frame and be eligible for a precise border. Independent or disputed claims retain their own geometry. The viewer compiles these records before projection. It performs no nearest-river search while panning.
+
+The linked sections cover the Rhine and the Danube from the 1945 reference map and the Rio Grande from the 1994 reference map. These dates describe atlas coverage. The modern courses are visual approximations and do not reconstruct earlier channels, treaty lines, or the ownership of river islands. See the Danube commission’s descriptions of the [Iron Gate](https://www.icpdr.org/sites/default/files/nodes/documents/icpdr_facts_figures.pdf#page=7) and [Timok–Silistra reaches](https://www.icpdr.org/sites/default/files/SOCIO-ECONOMIC_ANALYSIS-SUMMARY_REPORT.pdf#page=22) and the [International Boundary and Water Commission](https://www.ibwc.gov/about-us/) for the Rio Grande.
 
 The 100 rivers are ranked by summed mapped length in [Natural Earth 1:10m rivers and lake centerlines](https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-rivers-lake-centerlines/) (public domain). The build groups alternate names and connected sections by river number, includes mapped branches and lake crossings, and measures spherical distances before simplifying. Generalization, missing reaches and branching affect rank. This is a selection from the dataset, not an official ranking by discharge or source-to-mouth distance.
 
@@ -62,7 +68,7 @@ WoHiAt identifies the early maps’ Congo around Mbanza Kongo as the [Kingdom of
 
 Drag to rotate, scroll or pinch to zoom, and select a region or marker for details. The crosshair resets the view. Scroll over the timeline or drag the ruler to change dates. Its plus and minus buttons adjust the time scale. Click the date to jump to a year. Negative years are BCE. Click or hold the single, double or triple chevrons to move by 1, 10 or 100 years in either direction. The keyboard arrows step by one year.
 
-Press **/** to search. Try Roman Empire, Franz Ferdinand, Battle of the Somme, Hiroshima or Darwin. Search can move to another year and turn on a hidden layer. Play advances in increments based on the ruler scale, so use the finest scale to see single-year events.
+Press **/** to search. Try Roman Empire, Franz Ferdinand, Battle of the Somme, Hiroshima, Nagasaki or Darwin. Search can move to another year and turn on a hidden layer. Play advances in increments based on the ruler scale, so use the finest scale to see single-year events.
 
 | View | Span | What changes |
 | --- | --- | --- |
