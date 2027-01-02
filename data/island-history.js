@@ -11,6 +11,11 @@ const islandHistory = {
   ],
   "transfers": [
     {
+      "name": "Java",
+      "rings": [6],
+      "periods": [[1812, 1816, "United Kingdom", {"label": "Java", "since": 1811, "point": [110.3, -7.3]}]]
+    },
+    {
       "name": "Menorca",
       "rings": [2990],
       "periods": [

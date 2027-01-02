@@ -176,7 +176,7 @@ function regionPaths(records, date) {
       : visible && !visible.has(record)
         ? []
         : projectRings(politicalGeometry(parts))
-    const culture = isCulturalRegion(name)
+    const culture = record.territoryType === 'culture'
     const major = polityKey(name) === 'Rome' || /Roman Empire|Parthian Empire|^Han$/.test(name)
     entries.push({
       name,
@@ -190,6 +190,8 @@ function regionPaths(records, date) {
       major,
       precision,
       independent,
+      territoryType: record.territoryType,
+      edgeStyle: record.edgeStyle,
       disputed: record.disputed,
       evidence: record.evidence,
       alpha: 1,
@@ -225,12 +227,8 @@ function regionPaths(records, date) {
 // Blur the combined premultiplied colours so neighbouring areas blend
 // without a transparent seam. The final shoreline clip remains sharp.
 let blurBuffer
-function featherFill(precision) {
-  const sigma =
-    dpr *
-    (precision === 'homeland'
-      ? clamp(r * 0.009, 4, 18)
-      : clamp(r * 0.0025, 1.6, 10) * (precision === 1 ? 1 : 0.5))
+function featherFill(style) {
+  const sigma = dpr * (style === 'diffuse' ? clamp(r * 0.012, 5, 18) : clamp(r * 0.0045, 2.5, 10))
   stage.save()
   stage.resetTransform()
   stage.globalAlpha = 1
@@ -281,12 +279,10 @@ function drawTerritories() {
     }
     stage.setTransform(dpr, 0, 0, dpr, 0, 0)
     stage.clearRect(0, 0, innerWidth + 1, innerHeight + 1)
-    for (const precision of [1, 'homeland', 2, 3]) {
-      const group = entries.filter(
-        (a) => (a.evidence?.homeland ? 'homeland' : a.precision) === precision,
-      )
+    for (const style of ['diffuse', 'soft', 'sharp']) {
+      const group = entries.filter((a) => a.edgeStyle === style)
       if (!group.length) continue
-      const ink = precision === 3 ? stage : haze
+      const ink = style === 'sharp' ? stage : haze
       if (ink === haze) {
         haze.setTransform(dpr, 0, 0, dpr, 0, 0)
         haze.clearRect(0, 0, innerWidth + 1, innerHeight + 1)
@@ -296,7 +292,7 @@ function drawTerritories() {
         ink.fillStyle = a.color
         ink.fill(a.path, 'evenodd')
       }
-      if (ink === haze) featherFill(precision)
+      if (ink === haze) featherFill(style)
     }
     paintIslands(islands)
     maskColonies(entries, islands, weight)
@@ -318,7 +314,7 @@ function drawTerritories() {
   c.lineJoin = 'round'
   c.lineWidth = 1.15
   for (const a of regions) {
-    if (a.culture || a.precision < 3) continue
+    if (a.edgeStyle !== 'sharp') continue
     c.setLineDash(a.disputed ? [4, 3] : [])
     c.globalAlpha = outline * a.alpha * 0.78
     c.strokeStyle = layers.satellite ? a.color : mixColor(a.color, '#302938', 0.55)
@@ -394,7 +390,7 @@ function clearBorderHatching(outside) {
   mask.lineJoin = 'round'
   mask.save()
   if (outside) mask.clip(outside, 'evenodd')
-  for (const area of regions) if (!area.culture && area.precision === 3) mask.stroke(area.path)
+  for (const area of regions) if (area.edgeStyle === 'sharp') mask.stroke(area.path)
   mask.restore()
   for (const area of controlHits) mask.stroke(area.path)
   mask.lineWidth = 2

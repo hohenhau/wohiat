@@ -146,20 +146,117 @@ const homelandNames = new Set([
   'Zuni',
 ])
 
-// Qualify these historical reconstructions by date and location. A later
-// political unit can have the same name (for instance Iowa or Alabama).
+// These source snapshots subdivide Australia into named homelands and
+// (in 1815) a single separately mapped colony. Keep the scope time-limited.
+const australiaContext = [
+  'AIATSIS · Interpreting maps of Indigenous Australia',
+  'https://aiatsis.gov.au/explore/map-indigenous-australia',
+]
+
+// Generalised historical extents in the 17th–19th century sources.
+// This is an assessment of these particular maps, independent of
+// the form of government or how well a community knew its boundaries.
+const approximateExtents = new Set([
+  'Hausa States',
+  'Kanem-Bornu',
+  'Songhai',
+  'Kaarta',
+  'Segu',
+  'Mossi States',
+  'Asante',
+  'Kong Empire',
+  'Kong',
+  'Dahomey',
+  'Oyo',
+  'Bagirmi',
+  'Wadai',
+  'Lunda',
+  'Luba',
+  'Lozi',
+  'Kingdom of Kongo',
+  'Imbangala',
+  'Fulani Empire',
+  'Fante',
+  'Sotho',
+  'Kuba',
+  'Ovimbundu',
+  'Mbailundu',
+  'Teke',
+  'Yaka',
+  'Ibadan',
+  'Benin',
+  'Futa Toro',
+  'Futa Jalon',
+  'Ato trading confederacy',
+  'Sokoto Caliphate',
+  'Borgu States',
+  'Calabar',
+  'Sultanate of Damagaram',
+  'Opobo',
+  'Wadai Empire',
+  'Dendi Kingdom',
+  'Wassoulou Empire',
+  'Tukular Caliphate',
+  'Rabih az-Zubayr',
+  'Yeke',
+  'Mirambo Unyanyembe Ukimbu',
+  'Sultanate of Utetera',
+  'First Samori Empire',
+  'Second Samori Empire',
+  'Barotse',
+  'Bunyoro',
+  'Buganda',
+  'Darfur',
+  'Arma',
+  'Tekrur',
+  'Air',
+  'Kali',
+  'Mali',
+  'Funj',
+  'Shona',
+  'Rozwi',
+])
+
 function homelandRows(rows, date) {
-  if (date < 1530 || date > 1800) return rows
+  if (date < 1530 || date > 1900) return rows
   return rows.map((row) => {
-    const [name, precision, point, parts, evidence] = row
-    if (
-      !homelandNames.has(name) ||
-      point[0] < -176 ||
-      point[0] > -53 ||
-      point[1] < 24 ||
-      (evidence && Object.keys(evidence).length)
-    )
-      return row
-    return [name, 1, point, parts, { homeland: true, sourcePrecision: precision }]
+    const [name, precision, [x, y], parts, evidence] = row
+    if (evidence && Object.keys(evidence).length) return row
+    const northAmerica = date <= 1800 && x >= -176 && x <= -53 && y >= 24 && homelandNames.has(name)
+    const australia =
+      date >= 1600 &&
+      date <= 1815 &&
+      x > 110 &&
+      x < 154 &&
+      y > -44 &&
+      y < -10 &&
+      name !== 'New South Wales' &&
+      !name.includes('hunter-gatherers')
+    if (northAmerica || australia)
+      return [
+        name,
+        precision,
+        row[2],
+        parts,
+        {
+          territoryType: 'homeland',
+          boundaryPrecision: 1,
+          sourcePrecision: precision,
+          ...(australia ? { context: australiaContext } : {}),
+        },
+      ]
+    if (x > -19 && x < 40 && y > -25 && y < 24 && approximateExtents.has(name))
+      return [
+        name,
+        precision,
+        row[2],
+        parts,
+        {
+          territoryType: 'polity',
+          boundaryPrecision: 1,
+          sourcePrecision: precision,
+        },
+      ]
+    return row
   })
 }

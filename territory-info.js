@@ -1,4 +1,9 @@
+function territoryName(name) {
+  return name === 'Netherlands Indies' || name === 'Netherlands East Indies' ? 'Dutch East Indies' : name
+}
+
 function territoryLabel(name, year) {
+  name = territoryName(name)
   if (name === 'United Kingdom of Great Britain and Ireland' && year > 1922) return 'United Kingdom'
   if (name === 'Congo' && year <= 1900) return 'Kingdom of Kongo'
   if (name === 'Zaire' || name === 'Zaire (Belgium)' || name === 'Belgian Congo') {
@@ -50,10 +55,10 @@ function periodText(start, end, prefix = '') {
 function mapCoverage(area, dates, store) {
   const first = dates.indexOf(baseMapYear(area.date))
   if (first < 0) return periodYear(area.date)
+  const matches = (name) => territoryName(name) === territoryName(area.name)
   const listed = (date) => {
-    if (area.island)
-      return Object.keys(store.readIslands(date)).some((k) => k.split('|')[0] === area.name)
-    return store.readRows(date).some((r) => r[0] === area.name)
+    if (area.island) return Object.keys(store.readIslands(date)).some((k) => matches(k.split('|')[0]))
+    return store.readRows(date).some((r) => matches(r[0]))
   }
   let start = first,
     end = first
@@ -64,6 +69,7 @@ function mapCoverage(area, dates, store) {
 
 function territoryPeriod(area, date, store) {
   const name = area.displayName
+  if (area.administrationPeriod) return { range: periodText(...area.administrationPeriod), sources: [] }
   let historic = historicalPeriods[name]
   if (name === 'Germany' && date >= 1871 && date <= 1918) historic = historicalPeriods['German Empire']
   if (name === 'Germany' && date > 1918 && date < 1933) historic = [1918, 1933, 'weimar']
@@ -113,7 +119,8 @@ function mapSources(area, period, plan) {
       'https://github.com/aourednik/historical-basemaps/blob/master/geojson/' + file,
     ])
   }
-  if (area.evidence?.homeland) {
+  if (area.evidence?.context) sources.push(area.evidence.context)
+  else if (area.territoryType === 'homeland') {
     sources.push([
       'Native Land Digital · Interpreting territory maps',
       'https://native-land.ca/about/what-we-map',
@@ -124,6 +131,11 @@ function mapSources(area, period, plan) {
         'https://www.nps.gov/parkhistory/online_books/buff/cultural_affiliation.pdf#page=76',
       ])
   }
+  if (territoryName(area.name) === 'Dutch East Indies' || area.name === 'Java')
+    sources.push([
+      'British Library · Administration of Java, 1811–1816',
+      'https://searcharchives.bl.uk/catalog/040-002360253',
+    ])
   if (frontier) sources.push(dateReferences.eastPrussia, dateReferences.upperSilesia)
   if (area.name === 'Danzig') sources.push(dateReferences.danzig)
   if (area.island || (area.date === 2012 && ['Sudan', 'South Sudan'].includes(area.name)))

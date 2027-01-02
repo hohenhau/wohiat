@@ -16,6 +16,7 @@ const {
     'temporal',
     'morph',
     'data/boundaries',
+    'data/restored',
     'data/modern',
     'data/interwar',
     'data/sudan',
@@ -113,4 +114,20 @@ test('East Prussia uses the German regime palette without colonial stripes', () 
 test('the colonial pattern ends independently of the governing colour', () => {
   assert.equal(territoryStyle('Greenland', 1919, 1920, 'Denmark').colonyOf, 'Denmark')
   assert.equal(territoryStyle('Greenland', 1954, 1960, 'Denmark').colonyOf, null)
+})
+
+test('East Indies label and map coverage survive alternate names and incomplete source rows', () => {
+  const rows = store.readRows(1815)
+  const indies = rows.filter((r) => r[0] === 'Dutch East Indies')
+  assert.equal(indies.length, 1)
+  assert.ok(indies[0][3].length >= 12)
+  assert.ok(indies[0][3].every(([ring]) => ring.every(([x]) => x > 90)))
+  assert.equal(rows.find((r) => r[0] === 'Cape Colony')[3].length, 2)
+  const a = card('Dutch East Indies', 1815)
+  const b = card('Netherlands Indies', 1878)
+  assert.equal(b.displayName, a.displayName)
+  assert.equal(a.range, b.range)
+  assert.equal(a.colonyOf, 'Netherlands')
+  assert.equal(b.colonyOf, a.colonyOf)
+  assert.ok(a.links.maps.some(([, url]) => url.includes('searcharchives.bl.uk')))
 })

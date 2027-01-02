@@ -1,5 +1,5 @@
 function isCulturalRegion(name) {
-  return /hunter|gather|tribe|forest|paleo|mesolithic|neolithic|australian|pastoral|taiga|shellfish|finn[o]|pampas|plain bison|cereal farmers/i.test(
+  return /hunter|gather|tribe|forest|paleo|mesolithic|neolithic|australian aboriginal|pastoral|taiga|shellfish|finn[o]|pampas|plain bison|cereal farmers/i.test(
     name,
   )
 }
@@ -8,10 +8,17 @@ function isCulturalRegion(name) {
 // a border is historically correct. Preserve dissenting sources as separate rows.
 function territoryRecord([name, precision, point, parts, evidence = {}]) {
   const disputed = !!evidence.disputed || /\b(disputed|contested|claimed)\b/i.test(name)
-  const independent = precision !== 3 || disputed || !!(evidence.independent || evidence.uncertain)
+  const territoryType = evidence.territoryType ?? (isCulturalRegion(name) ? 'culture' : 'polity')
+  const broad = territoryType === 'homeland' || territoryType === 'culture'
+  const confidence =
+    evidence.boundaryPrecision ?? (broad ? 1 : evidence.uncertain ? Math.min(precision, 2) : precision)
+  const edgeStyle = confidence === 3 ? 'sharp' : broad && confidence === 1 ? 'diffuse' : 'soft'
+  const independent = edgeStyle !== 'sharp' || disputed || !!(evidence.independent || evidence.uncertain)
   return {
     name,
-    precision: evidence.uncertain && precision === 3 ? 2 : precision,
+    territoryType,
+    edgeStyle,
+    precision: confidence,
     point,
     parts,
     evidence,
@@ -121,8 +128,8 @@ function coastRows(rows, date) {
     const ring = original[0].slice()
     const operations = shoreEdits[edit]
     for (let i = operations.length - 1; i >= 0; i--) {
-      const [start, count, points] = operations[i]
-      ring.splice(start, count, ...points)
+      const [start, count, span] = operations[i]
+      ring.splice(start, count, ...shoreSpans[span])
     }
     const parts = row[3].slice()
     parts[part] = [ring, ...original.slice(1)]

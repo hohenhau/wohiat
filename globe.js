@@ -459,6 +459,12 @@ function draw() {
         if (z > 0.45) label(title.toUpperCase(), x, y, 'bold 11px Georgia', '#fff0d5', 0.7)
       }
     if (layers.labels)
+      for (const island of islandHits) {
+        if (!island.point || r < 570) continue
+        const [x, y, z] = project(island.point)
+        if (z > 0.48) label(island.displayName.toUpperCase(), x, y, '11px Georgia', '#ffefd7', 1.45)
+      }
+    if (layers.labels)
       for (let a of regions) {
         if (!a.primary || a.major || a.culture || a.name.length > 26 || (r < 360 && a.name.length > 10))
           continue

@@ -185,3 +185,20 @@ test('homelands keep their names and evidence without being joined as surveyed b
   assert.equal(rows[0][1], 3)
   assert.equal(homelandRows(rows, 2010), rows)
 })
+
+test('territory type and evidence of boundary precision can vary independently', () => {
+  const [documented, broad, soft, sharp] = buildTerritories(
+    [
+      square('Surveyed', 0, 3, { territoryType: 'homeland', boundaryPrecision: 3 }),
+      square('Cultural area', 1, 3, { territoryType: 'culture' }),
+      square('Reconstructed kingdom', 2, 3, { territoryType: 'polity', boundaryPrecision: 1 }),
+      square('Modern', 3),
+    ],
+    1815,
+  )
+  assert.equal(documented.edgeStyle, 'sharp')
+  assert.equal(broad.edgeStyle, 'diffuse')
+  assert.equal(soft.edgeStyle, 'soft')
+  assert.equal(sharp.edgeStyle, 'sharp')
+  assert.ok(broad.independent && soft.independent)
+})

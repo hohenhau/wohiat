@@ -7,6 +7,7 @@ const { snapshotRows, coastRows, shoreFrames, islandLabelRows, islandHistory } =
     'data/boundaries',
     'data/modern',
     'data/central',
+    'data/restored',
     'data/interwar',
     'data/sudan',
     'temporal',

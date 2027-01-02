@@ -112,7 +112,10 @@ function openSearch() {
       for (let [sourceName, , p] of atlasData.territories.readRows(t)) {
         const n = territoryLabel(sourceName, t)
         const matchesQuery =
-          n.toLowerCase().includes(q) || (n === 'Kingdom of Kongo' && 'kingdom of congo'.includes(q))
+          n.toLowerCase().includes(q) ||
+          (n === 'Dutch East Indies' &&
+            ['netherlands indies', 'netherlands east indies'].some((alias) => alias.includes(q))) ||
+          (n === 'Kingdom of Kongo' && 'kingdom of congo'.includes(q))
         if (seen.has(n) || !(q ? matchesQuery : n === 'Roman Empire')) continue
         seen.add(n)
         const date = t === 1938 || t === 1945 ? t + 1 : t

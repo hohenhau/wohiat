@@ -276,8 +276,12 @@ function showArea(a) {
     notes.push('German province separated from the rest of Germany by the Polish Corridor.')
   if (a.name === 'Danzig' && year >= 1921 && year < 1940)
     notes.push('Free City under League of Nations protection.')
+  if (territoryName(a.name) === 'Dutch East Indies')
+    notes.push(
+      'These maps generalise colonial claims. Control varied across the islands. Britain administered Java from 1811 to 1816.',
+    )
   if (a.disputed) notes.push('Disputed boundary. Other claims may overlap.')
-  if (a.evidence?.homeland)
+  if (a.territoryType === 'homeland' && a.precision < 3)
     notes.push(
       'Approximate homeland. Areas of settlement, travel and seasonal use could overlap and change over time.',
     )
@@ -359,7 +363,7 @@ function sourceField(sources, area, period) {
           area.colonyOf +
           '. WoHiAt combines the source’s dependency records with dated editorial corrections.',
       )
-    if (area.evidence?.homeland)
+    if (area.territoryType === 'homeland' && area.precision < 3)
       add(
         'p',
         'WoHiAt softens the source polygon because the map alone cannot establish an exact boundary. Blank areas can reflect gaps in the records.',

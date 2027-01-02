@@ -7,8 +7,11 @@ let islandHits = []
 const islandPeriods = new Map()
 for (const { rings, periods } of islandHistory.transfers)
   for (const id of rings) islandPeriods.set(id, periods)
+function islandPeriod(id, year) {
+  return islandPeriods.get(id)?.find(([start, end]) => year >= start && year <= end)
+}
 function islandTransfer(id, year) {
-  return islandPeriods.get(id)?.find(([start, end]) => year >= start && year <= end)?.[2] ?? null
+  return islandPeriod(id, year)?.[2] ?? null
 }
 function islandView(date) {
   if (islandViews.has(date)) return islandViews.get(date)
@@ -47,21 +50,27 @@ function islandAreas(date, entries) {
   const owners = new Map()
   for (const entry of entries) if (entry.primary) owners.set(polityKey(entry.name), entry)
   return islandView(snapshot).map(({ region, path, owner, estimated, transfer }) => {
-    const override = transfer !== null && islandTransfer(transfer, Math.round(shown))
+    const period = transfer === null ? null : islandPeriod(transfer, Math.round(shown))
+    const override = period?.[2]
+    const dependency = period?.[3]
     if (override) owner = override
     const parent = owners.get(polityKey(owner))
-    const name = override || region.name
+    const name = dependency?.label || override || region.name
     const affiliation = override ? Territory.forRegion(owner, snapshot) : region.affiliation
     const style = territoryStyle(name, shown, snapshot, owner)
     return {
       name,
       date: snapshot,
-      colonyOf: parent?.colonyOf ?? style.colonyOf,
+      colonyOf: dependency ? owner : (parent?.colonyOf ?? style.colonyOf),
+      administrationPeriod: dependency ? [dependency.since, period[1]] : undefined,
+      point: dependency?.point,
+      territoryType: parent?.territoryType,
+      evidence: parent?.evidence,
       affiliation,
       path,
       island: true,
       estimated: estimated && !override,
-      displayName: name === owner && parent ? parent.displayName : name,
+      displayName: name === owner && parent ? parent.displayName : style.displayName,
       precision: parent?.precision ?? 3,
       alpha: parent?.alpha ?? 1,
       major: parent?.major,

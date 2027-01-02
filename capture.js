@@ -131,6 +131,18 @@ function downloadShot(blob, name) {
 }
 
 function bindCapture() {
+  // Start playback in the click gesture. A blocked or missing sound must
+  // never delay or prevent a clipboard write.
+  const shutter = new Audio('data/shutter.wav')
+  shutter.preload = 'auto'
+  function playShutter() {
+    try {
+      shutter.currentTime = 0
+      shutter.play()?.catch(() => {})
+    } catch {
+      // Screenshots still work when media playback is unavailable.
+    }
+  }
   const cameraButton = $('#capture')
   const arrow = $('#captureOptions')
   const menu = $('#captureMenu')
@@ -152,6 +164,7 @@ function bindCapture() {
   async function take(output, withHud) {
     if (busy) return
     busy = true
+    playShutter()
     if (!menu.hidden) arrow.focus()
     expand(false)
     const name = 'WoHiAt-' + format(year, mode).replace(/[, ]/g, '') + (withHud ? '' : '-map') + '.png'

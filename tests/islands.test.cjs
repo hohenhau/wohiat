@@ -117,3 +117,10 @@ test('Greenland uses the full shore in the postwar frame without combining divid
   for (const id of [61, 62, 63, 64]) assert.equal(affiliation(1920, id), 'Greenland|Denmark|~')
   for (const id of [8, 12]) assert.equal(affiliation(1920, id), undefined)
 })
+
+test('Java is linked across the historical gap and the Amazon estuary estimate stays marked', () => {
+  for (const date of [1800, 1815, 1878]) {
+    assert.match(affiliation(date, 6), /^(Dutch East Indies|Netherlands Indies)$/)
+    assert.match(affiliation(date, 7), /Brazil\|~$/)
+  }
+})

@@ -225,6 +225,7 @@ def check(page):
     page.locator('#detail button').first.click()
     check_river_borders(page)
     check_pan(page)
+    check_historical_edges(page)
     check_capture(page)
     assert not errors, errors
 
@@ -306,10 +307,65 @@ def check_pan(page):
         assert misses <= 4, (zoom, center, misses)
 
 
+def check_historical_edges(page):
+    assert page.evaluate("""() => {
+        switchTo('human',{date:1838, center:[127,-25],magnification:2.4})
+        const mardu = regions.find(r => r.name === 'Mardu')
+        showArea(mardu)
+        return mardu.edgeStyle === 'diffuse' && mardu.independent &&
+            regions.find(r => r.name === 'New South Wales').edgeStyle === 'sharp'
+    }""")
+    assert 'Approximate homeland' in page.locator('#detail p').text_content()
+    page.locator('#detail button').first.click()
+    assert page.evaluate("""() => {
+        switchTo('human',{date:1847,center:[6,6],magnification:3})
+        return ['Dendi Kingdom','Mossi States','Kingdom of Kongo','Kanem-Bornu']
+            .every(name => regions.find(r => r.name === name)?.edgeStyle === 'soft')
+    }""")
+    # Probe the same dry-land slivers in BOTH maps behind the 1847 fade.
+    missed = page.evaluate("""() => {
+        switchTo('human',{date:1847,center:[-51.65,-7.78],magnification:4})
+        const points = [[-35.0735,-6.4379],[-38.5098,-3.8146],[-48.6593,-1.5683],
+                        [-34.8867,-7.9435],[-39.0548,-14.2959],[-50.9263,-1.0339]]
+        return transitionPlan(1847).frames.flatMap(({date}) => {
+            const entries = regionPaths(atlasData.territories.snapshot(date),date)
+            const brazil = entries.find(a => a.name.endsWith('of Brazil'))
+            return points.filter(point => {
+                const [x,y] = project(point)
+                return !onMapLand(x,y) || !politicalInk.isPointInPath(brazil.path,x*dpr,y*dpr,'evenodd')
+            }).map(point=>[date,point])
+        })
+    }""")
+    assert not missed, missed
+    for year, owner in [(1811,'Netherlands'), (1812,'United Kingdom'),
+                        (1815,'United Kingdom'), (1816,'United Kingdom'),
+                        (1817,'Netherlands'), (1878,'Netherlands')]:
+        assert page.evaluate("""([date,owner]) => {
+            switchTo('human',{date,center:[110,-7],magnification:5})
+            const [x,y] = project([110,-7.3])
+            return transitionPlan(date).frames.every(frame => {
+                const entries=regionPaths(atlasData.territories.snapshot(frame.date),frame.date)
+                const island = islandAreas(frame.date,entries).find(a =>
+                    politicalInk.isPointInPath(a.path,x*dpr,y*dpr,'evenodd'))
+                return island?.colonyOf === owner &&
+                    island.displayName === (owner === 'Netherlands' ? 'Dutch East Indies' : 'Java')
+            })
+        }""", [year, owner]), year
+
+
 def check_capture(page):
     page.evaluate("""() => {
         switchTo('human',{date:1727,center:[-97,46],magnification:2.55})
         showArea(regions.find(r => r.name === 'Osage'))
+        window.shutterCount = 0
+        const play = HTMLMediaElement.prototype.play
+        HTMLMediaElement.prototype.play = function() {
+            if (this.src.endsWith('/shutter.wav')) {
+                window.shutterCount++
+                this.addEventListener('playing', () => window.shutterPlayed = true, {once:true})
+            }
+            return play.call(this)
+        }
         // Exercise ClipboardItem without changing the developer's clipboard.
         navigator.clipboard.write = async ([item]) => {
             const blob = await item.getType('image/png')
@@ -335,7 +391,10 @@ def check_capture(page):
         assert [width, height] == page.evaluate('[canvas.width,canvas.height]')
         return size
 
+    assert page.evaluate('window.shutterCount') == 0
     full = copy(page.locator('#capture'))
+    page.wait_for_function('window.shutterPlayed')
+    assert page.evaluate('window.shutterCount') == 1
     options.click()
     bare = copy(menu.locator('[data-output="copy"][data-hud="no"]'))
     assert full != bare
@@ -346,6 +405,8 @@ def check_capture(page):
         assert download.value.suggested_filename.endswith(suffix)
         assert download.value.path().read_bytes().startswith(b'\x89PNG')
         assert not menu.is_visible()
+    assert page.evaluate('window.shutterCount') == 4
+    page.evaluate("() => { HTMLMediaElement.prototype.play = () => Promise.reject(new Error('Muted')) }")
     page.evaluate("() => { navigator.clipboard.write = async () => { throw new Error('Denied') } }")
     page.locator('#capture').click()
     with page.expect_download() as download:

@@ -17,7 +17,7 @@ source = r"""
 const fs = require('fs'), vm = require('vm')
 const files = [
   'data/boundaries', 'data/modern', 'data/interwar', 'data/sudan',
-  'data/central', 'data/homelands', 'temporal', 'territories'
+  'data/central', 'data/restored', 'data/homelands', 'temporal', 'territories'
 ]
 const api = vm.runInNewContext(files.map(f => fs.readFileSync(f + '.js', 'utf8')).join('\n') +
   ';({snapshotDates, snapshotRows, homelandRows, territoryRecord, isCulturalRegion})')
@@ -63,12 +63,14 @@ def repair(year, rows):
              for j, part in enumerate(row[3]) if len(part[0]) >= 3]
     shapes = np.array([poly if poly.is_valid else poly.buffer(0) for _, _, poly in items])
     tree = s.STRtree(shapes)
-    whole = {k for group in links['2010' if year == '2012' else year].values() for k in group}
+    whole = {k: key.split('|')[0]
+             for key, group in links['2010' if year == '2012' else year].items() for k in group}
     # Never infer ownership from a neighbouring island. Older frames use
     # a tighter tolerance than modern maps, as in the detailed viewer.
-    limit = .517 if int(year) >= 1878 else .22
+    limit = .517 if int(year) >= 1878 else .32
     patches = defaultdict(list)
     trims = defaultdict(list)
+    tight = {}
     eligible = [rows[i][1] == 3 and poly.is_valid and not poly.interiors
                 for i, j, poly in items]
     # Remove thin overlaps only between two precise exterior rings. Never
@@ -99,7 +101,9 @@ def repair(year, rows):
             neighbours[a].append(b)
         for a, owners in neighbours.items():
             gap = free[a]
-            if gap.interiors or gap.area > .22 * gap.length:
+            # A small water hole in the physical shoreline is not an enclave.
+            if gap.area > .22 * gap.length or any(
+                    Polygon(ring).intersection(shore).area > 1e-8 for ring in gap.interiors):
                 continue
             if len(owners) > 1:
                 if (len(owners) > 5 or not all(eligible[b] for b in owners)
@@ -112,30 +116,35 @@ def repair(year, rows):
                 continue
             b = owners[0]
             i, j, original = items[b]
-            if (rows[i][1] != 3 or not original.is_valid or gap.area < .008
+            if (rows[i][1] != 3 or not original.is_valid or gap.area < .004
                     or gap.distance(shore.boundary) >= 1e-7
                     or not s.dwithin(original, s.points(gap.exterior.coords), limit).all()):
                 continue
             # A small overshoot puts the simplified line offshore. Final clipping
             # uses the actual SVG outline. Reject contact with any other owner.
+            def safe_padding(polygon):
+                if len(tree.query(polygon, predicate='intersects')) != 1:
+                    return False
+                # SVG simplification can leave a tiny intersection with a
+                # separately painted island. Never assign a new island here.
+                return all(other == k or whole.get(other) == rows[i][0]
+                           for other in land_tree.query(polygon, predicate='intersects'))
+
             pad = gap.buffer(.055, quad_segs=2).simplify(.04)
-            if len(tree.query(pad, predicate='intersects')) != 1:
-                continue
-            if len(land_tree.query(pad, predicate='intersects')) > 1:
+            if not safe_padding(pad):
                 pad = gap.buffer(.005, quad_segs=1).simplify(.003)
-                if (len(land_tree.query(pad, predicate='intersects')) > 1 or
-                        len(tree.query(pad, predicate='intersects')) != 1):
+                if not safe_padding(pad):
                     continue
+            # Keep a closer-fitting candidate if the larger overshoot
+            # would close an inlet during the union.
+            smaller = gap.buffer(.003, quad_segs=1).simplify(.001)
+            if safe_padding(smaller):
+                tight[id(pad)] = smaller
             patches[b].append(pad)
     results = []
     for b in sorted(patches.keys() | trims.keys()):
         pieces = patches[b]
         i, j, original = items[b]
-        updated = s.union_all([original, *pieces], grid_size=.001)
-        if b in trims:
-            updated = s.difference(updated, s.union_all(trims[b]), grid_size=.001)
-        if updated.geom_type != 'Polygon':
-            continue
         # Reject any newly enclosed enclave. Tiny offshore holes from padding
         # can be ignored because water is clipped by the physical map.
         prior = [Polygon(r) for r in original.interiors]
@@ -145,9 +154,30 @@ def repair(year, rows):
                 return False
             return len(land_tree.query(hole.buffer(-.001), predicate='intersects')) > 0
 
-        if any(encloses_land(r) for r in updated.interiors):
-            continue
         ring = rows[i][3][j][0]
+
+        def apply_batch(base, batch):
+            # One pad can close an inlet or isolate a sliver. Bisect only
+            # failed batches so unrelated coast edits survive validation.
+            additions = [piece for op, piece in batch if op == 'add']
+            removals = [piece for op, piece in batch if op == 'trim']
+            updated = s.union_all([base, *additions], grid_size=.001)
+            if removals:
+                updated = s.difference(updated, s.union_all(removals), grid_size=.001)
+            if (updated.geom_type == 'Polygon' and not updated.is_empty
+                    and not any(encloses_land(r) for r in updated.interiors)
+                    and Polygon([(round(x, 3), round(y, 3))
+                                 for x, y in updated.exterior.coords]).is_valid):
+                return updated
+            if len(batch) == 1:
+                op, piece = batch[0]
+                alternative = tight.get(id(piece))
+                return base if alternative is None else apply_batch(base, [(op, alternative)])
+            mid = len(batch) // 2
+            return apply_batch(apply_batch(base, batch[:mid]), batch[mid:])
+
+        batch = [('add', p) for p in pieces] + [('trim', p) for p in trims[b]]
+        updated = apply_batch(original, batch)
         changes = edits(ring, updated)
         if changes:
             results.append([i, rows[i][0], j, len(ring), changes])
@@ -156,14 +186,20 @@ def repair(year, rows):
 
 # Identical coastlines recur across many dates. Store each edit list once.
 catalog = {}
+spans = {}
 frames = {}
 for year, rows in maps.items():
     records = []
     for i, name, part, length, changes in repair(year, rows):
-        key = json.dumps(changes,separators=(',',':'))
+        compact = []
+        for start, count, points in changes:
+            coordinates = json.dumps(points, separators=(',', ':'))
+            compact.append([start, count, spans.setdefault(coordinates, len(spans))])
+        key = json.dumps(compact,separators=(',',':'))
         records.append([i, name, part, length, catalog.setdefault(key,len(catalog))])
     frames[year] = records
     print(year, len(records),flush=True)
 
-(data/'shorelines.js').write_text('const shoreEdits = [' + ','.join(catalog) +
+(data/'shorelines.js').write_text('const shoreSpans = [' + ','.join(spans) +
+    ']\nconst shoreEdits = [' + ','.join(catalog) +
     ']\nconst shoreFrames = ' + json.dumps(frames,separators=(',',':'),ensure_ascii=False)+'\n')

@@ -1,5 +1,6 @@
 """Build dated whole-island links using the existing SVG shore ring IDs."""
 from collections import defaultdict
+from restore import historical_name
 import json
 import math
 from pathlib import Path
@@ -120,7 +121,7 @@ for date, records in maps.items():
     polys, labels = [], []
     # Match before cartographic simplification removes small parts.
     for feature in json.loads(sources[date].read_text())['features']:
-        name = (feature['properties'].get('NAME') or '').strip().replace('Burgandy','Burgundy')
+        name = historical_name(year, feature)
         if not name or not feature['geometry']:
             continue
         if year == 1930 and name == 'White Russia':
@@ -225,7 +226,7 @@ for date, records in maps.items():
     links[year] = historical
     candidates[year] = {}
     missing = [i for i in range(len(ids)) if i not in historical and i not in conflicts[year]
-               and areas[i] < .25 and year >= -1000]
+               and areas[i] < .5 and year >= -1000]
     disputed[year] = set()
     if missing:
         nearby = defaultdict(set)
@@ -255,13 +256,16 @@ for k, year in enumerate(years):
         neighbours = defaultdict(set)
         for i,j in zip(left_group,right_group):
             if (i not in assignments and i not in conflicts[year] and j in links[year]
-                and areas[i] < min(.25, areas[j]) and i in modern and modern[i]==modern.get(j)):
+                and areas[i] < min(.5, areas[j]) and i in modern and modern[i]==modern.get(j)):
                 neighbours[i].add(links[year][j])
         for i, matches in neighbours.items():
-            if len(matches)==1 and i not in candidates[year] and i not in disputed[year]:
+            if areas[i] < .25 and len(matches)==1 and i not in candidates[year] and i not in disputed[year]:
                 assignments[i] = next(iter(matches))+'|~'
     for i, name in candidates[year].items():
-        assignments.setdefault(i, name+'|~')
+        # Mid-sized estuary islands need agreement between an unambiguous
+        # nearby coast AND a larger, directly mapped island in the same group.
+        if areas[i] < .25 or neighbours[i] == {name}:
+            assignments.setdefault(i, name+'|~')
     # Fill Soviet-era omissions only in the Arctic. Keep these inferred
     # assignments out of the historical evidence used by other snapshots.
     if 1930 <= year < 1994:

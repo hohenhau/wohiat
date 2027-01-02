@@ -252,9 +252,13 @@ function normalizeSnapshot(time) {
     !rows.some((row) => row[0] === 'Switzerland')
   )
     return [...rows, swissMainland]
-  if (time === 1815 && typeof central1815 !== 'undefined') {
-    const replaced = new Set(central1815.map((row) => row[0]))
-    return [...rows.filter((row) => !replaced.has(row[0])), ...central1815]
+  if (time === 1815) {
+    const corrections = [
+      ...(typeof central1815 === 'undefined' ? [] : central1815),
+      ...(typeof restored1815 === 'undefined' ? [] : restored1815),
+    ]
+    const replaced = new Set(corrections.map((row) => row[0]))
+    return [...rows.filter((row) => !replaced.has(row[0])), ...corrections]
   }
   if (![1914, 1920, 1930].includes(time)) return rows
   const source = time === 1914 ? 'Russian Empire' : time === 1920 ? 'USSR' : 'White Russia'
