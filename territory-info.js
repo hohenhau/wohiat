@@ -1,52 +1,3 @@
-// Some source links denote shared palettes, unions or administrations.
-// A colour match alone does not establish a colonial relationship.
-const solidAffiliations = new Set([
-  'East Prussia',
-  'Far Eastern SSR',
-  'United Kingdom of Great Britain and Ireland',
-  'Kingdom of Italy',
-  'Hanover',
-  'Mecklenburg-Strelitz',
-  'Kingdom of Ireland',
-  'Finnmark',
-  'Sardinia',
-  'Kingdom of Sardinia',
-  'Sicily',
-  'Naples',
-  'Milan',
-  'Franche-Comté',
-  'Iceland',
-  'Saar Protectorate',
-  'South Africa',
-  'Dominion of Newfoundland',
-  'Fezzan (Frech Lybia)',
-  'Cyraneica (UK Lybia)',
-  'Tripolitana (UK Lybia)',
-  'Mandatory Palestine (GB)',
-  'Syria (France)',
-  'Mesopotamia (GB)',
-  'Ethiopia (Italy)',
-])
-const offshoreColonies = new Set([
-  'Bermuda',
-  'Saint Helena',
-  'French Polynesia',
-  'New Caledonia',
-  'Falkland Islands',
-  'British Virgin Islands',
-  'Cayman Islands',
-  'Montserrat',
-  'Pitcairn Islands',
-  'Wallis and Futuna',
-  'Saint Pierre and Miquelon',
-  'South Georgia and the Islands',
-  'Cabo Verde',
-  'Guam',
-  'Malta',
-  'The Bahamas',
-  'Fiji',
-])
-
 function territoryLabel(name, year) {
   if (name === 'United Kingdom of Great Britain and Ireland' && year > 1922) return 'United Kingdom'
   if (name === 'Congo' && year <= 1900) return 'Kingdom of Kongo'
@@ -72,10 +23,7 @@ function territoryStyle(name, year, date, islandOwner) {
   if (displayName === 'Belgian Congo') colonyOf = 'Belgium'
   if (displayName === 'French Congo') colonyOf = 'France'
   if (displayName === 'Congo Free State') return { displayName, colonyOf: null, color: '#87a960' }
-  if (year >= 1946 && ['Guadeloupe', 'Martinique', 'French Guiana'].includes(name)) colonyOf = null
-  if (year >= 1954 && name === 'Greenland') colonyOf = null
-  if (year >= 1953 && name === 'Puerto Rico') colonyOf = null
-  if (name === 'Hong Kong' && year >= 1998) colonyOf = null
+  if (year >= (unstripedFrom[name] ?? Infinity)) colonyOf = null
   const successor = colonialSuccessors[name] ?? displayName
   // The end of colonial control can differ from a declaration of independence.
   const independence = endOfControl[successor] ?? stateStarts[successor]

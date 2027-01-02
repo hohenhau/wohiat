@@ -384,8 +384,9 @@ function drawTerritories() {
   c.setTransform(dpr, 0, 0, dpr, 0, 0)
   c.save()
   // Suppress simplified inland outlines on a whole affiliated island.
+  let outside
   if (islandHits.length) {
-    const outside = new Path2D()
+    outside = new Path2D()
     outside.rect(0, 0, innerWidth, innerHeight)
     for (const a of islandHits) outside.addPath(a.path)
     c.clip(outside, 'evenodd')
@@ -408,7 +409,10 @@ function drawTerritories() {
   c.fill(lakePath, 'evenodd')
   c.globalCompositeOperation = 'source-over'
   politicalTexture.needsUpdate = true
-  if (patterns.active) patterns.texture.needsUpdate = true
+  if (patterns.active) {
+    clearBorderHatching(outside)
+    patterns.texture.needsUpdate = true
+  }
 }
 
 // Only coverage lives in screen space. The shader draws the stripes in
@@ -453,5 +457,24 @@ function maskColonies(entries, islands, weight) {
   for (const area of entries) if (area.colonyOf) mask.fill(area.path, 'evenodd')
   if (islands.length) mask.restore()
   for (const island of islands) if (island.colonyOf) mask.fill(island.path, 'evenodd')
+  mask.restore()
+}
+
+// Hatching is applied by the globe shader after the map has been drawn.
+// Knock out both mask channels along the exact paths used for the outlines.
+function clearBorderHatching(outside) {
+  const mask = patternMask()
+  mask.save()
+  mask.strokeStyle = '#000'
+  mask.lineWidth = 3
+  mask.lineJoin = 'round'
+  mask.save()
+  if (outside) mask.clip(outside, 'evenodd')
+  for (const area of regions) if (!area.culture && area.precision === 3) mask.stroke(area.path)
+  mask.restore()
+  for (const area of controlHits) mask.stroke(area.path)
+  mask.lineWidth = 2
+  mask.stroke(shorePath)
+  mask.stroke(lakePath)
   mask.restore()
 }

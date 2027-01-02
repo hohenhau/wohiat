@@ -1,0 +1,51 @@
+[
+  {
+    "admin": "France",
+    "bounds": [8.4, 41.3, 9.6, 43.1],
+    "snapshots": {"Genoa": [1530, 1600, 1650, 1700, 1715], "France": [1783, 1800, 1815, 1878, 1880, 1900, 1914, 1920, 1930, 1938, 1945, 1960, 1994, 2000, 2010]}
+  },
+  {
+    "admin": "Spain",
+    "bounds": [1, 38, 5, 41],
+    "snapshots": {"Aragón": [1492, 1500], "Spain": [1530, 1600, 1650, 1700, 1783, 1800, 1815, 1878, 1880, 1900, 1914, 1920, 1930, 1938, 1945, 1960]}
+  },
+  {
+    "admin": "Spain",
+    "bounds": [1, 38, 3.75, 41],
+    "snapshots": {"Spain": [1715]}
+  },
+  {
+    "admin": "Spain",
+    "bounds": [3.75, 38, 5, 41],
+    "snapshots": {"United Kingdom": [1715]}
+  },
+  {
+    "admin": "Greece",
+    "bounds": [23, 34, 30, 41],
+    "snapshots": {"Ottoman Empire": [1715, 1783, 1800, 1815]}
+  },
+  {
+    "admin": "Greece",
+    "bounds": [19, 37, 21.5, 40],
+    "snapshots": {"Venice": [1715], "Venetia": [1783]}
+  },
+  {
+    "admin": "Italy",
+    "bounds": [8, 38.8, 9.9, 41.35],
+    "snapshots": {"Sardinia": [1715], "Kingdom of Sardinia": [1783, 1800, 1815]}
+  },
+  {
+    "admin": "Malta",
+    "snapshots": {"Malta|Order of St John": [1600, 1650, 1700, 1715, 1783], "Malta|United Kingdom": [1815, 1878, 1880, 1900, 1914, 1920, 1930, 1938, 1945, 1960]}
+  },
+  {
+    "admin": "Croatia",
+    "bounds": [14, 42.9, 17.3, 45.2],
+    "snapshots": {"Venice": [1530, 1600, 1650, 1700, 1715, 1800], "Venetia": [1783], "Austrian Empire": [1815]}
+  },
+  {
+    "admin": "Italy",
+    "bounds": [11.8, 36.6, 15.4, 39],
+    "snapshots": {"Sicily": [1715], "Kingdom of the Two Sicilies": [1783, 1815]}
+  }
+]

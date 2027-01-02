@@ -131,6 +131,20 @@ def check(page):
     page.mouse.click(*page.evaluate('[cx,cy]'))
     assert page.locator('#detail h2').text_content() == 'British Raj'
     assert 'United Kingdom' in page.locator('#detail p').text_content()
+    # Sample the mask along the Raj's northern edge. The fill has stripes,
+    # but no centreline pixel should retain them under the outline.
+    edge = page.evaluate('''() => {
+        const mask = patternMask()
+        const area = regions.find(a => a.name === 'British Raj')
+        const x = Math.floor(cx), h = Math.floor(cy)
+        const pixels = mask.getImageData(x, 0, 1, h).data
+        for (let y = h - 10; y > 0; y--) {
+            if (mask.isPointInStroke(area.path, x + .5, y + .5) && onMapLand(x,y))
+                return [pixels[4*y], pixels[4*(y+8)]]
+        }
+    }''')
+    assert edge and edge[0] < 10 and edge[1] > 240, edge
+
     # Move the camera by half a stripe. The pattern should correlate with the
     # projected ground sample much more strongly than with a fixed screen row.
     pixels = page.evaluate('''() => {
@@ -146,14 +160,14 @@ def check(page):
     }
     const before = sample()
     navigating = true
-    lon += 360 / (2 * 2 ** Math.round(Math.log2(uniforms.stripeScale.value/14)))
+    lon += 360 / (2 * 2 ** Math.round(Math.log2(uniforms.stripeScale.value/8)))
     const after = sample()
     navigating = false
     draw()
     const error = key => after[key].reduce((sum,v,i) => sum + Math.abs(v-before[key][i]),0)/80
     return {motion:after.offset,land:error('land'),screen:error('screen'),range:Math.max(...before.land)-Math.min(...before.land)}
 }''')
-    assert abs(pixels['motion']) > 3 and pixels['range'] > 15, pixels
+    assert abs(pixels['motion']) >= 3 and pixels['range'] > 10, pixels
     assert pixels['land'] < pixels['screen'] * .5, pixels
 
     for y in [1922, 1927, 1934]:
@@ -167,6 +181,27 @@ def check(page):
         assert page.locator('#detail h2').text_content() == 'East Prussia'
         assert 'German province' in page.locator('#detail p').text_content()
         page.locator('#detail button').first.click()
+
+    # 1919 uses the postwar 1920 map. These exposed land points used to
+    # fall between the simplified political polygons and the SVG shoreline.
+    for center, name, points in [
+        ([115, 31], 'Chinese Warlords', [[121.20461,32.2941], [122.4726,37.246],
+            [119.00256,37.83144], [121.3191,30.2061], [121.71131,31.01857],
+            [120.49433,30.16474], [121.68054,29.40923]]),
+        ([-41, 74], 'Greenland', [[-41,74], [-26.388,70.752], [-23.088,72.51],
+            [-22.812,72.887], [-24.807,73.225]]),
+    ]:
+        missed = page.evaluate('''([center,name,points]) => {
+            switchTo('human',{date:1919,center,magnification:2})
+            const owners = name === 'Greenland'
+                ? islandHits.filter(a => a.colonyOf === 'Denmark') : regions
+            return points.filter(point => {
+                const [x,y] = project(point)
+                return !onMapLand(x,y) || !owners.some(a => a.name === name &&
+                    politicalInk.isPointInPath(a.path, x*dpr, y*dpr, 'evenodd'))
+            })
+        }''', [center, name, points])
+        assert not missed, (name, missed)
 
     # Compare indexed culling against the projector near seams and poles.
     missed = page.evaluate("""() => {

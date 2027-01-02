@@ -74,6 +74,48 @@ function buildTerritories(rows, date) {
   return records
 }
 
+// When the source places the governing territory's only label on an
+// offshore dependency, preserve both names without splitting the geometry.
+function islandLabelRows(rows, date, groups) {
+  let result = rows
+  for (const { name, owner, from, through, localPoint, ownerPoint } of groups) {
+    if (date < from || date > through || rows.some(([label]) => label === name)) continue
+    const index = rows.findIndex(
+      ([label, , point]) => label === owner && samePosition(point, localPoint),
+    )
+    if (index < 0) continue
+    if (result === rows) result = rows.slice()
+    const row = result[index].slice()
+    row[2] = ownerPoint
+    row[4] = { ...row[4], extraLabels: [[name, localPoint]] }
+    result[index] = row
+  }
+  return result
+}
+
+// Apply precomputed coastal edits once per cached snapshot. Only copy the
+// changed outer rings. Keep shared borders and any interior holes intact.
+function coastRows(rows, date) {
+  const patches = shoreFrames[date]
+  if (!patches) return rows
+  const corrected = rows.slice()
+  for (const [index, name, part, length, edit] of patches) {
+    const row = corrected[index]
+    const original = row?.[3][part]
+    if (row?.[0] !== name || original?.[0].length !== length) continue
+    const ring = original[0].slice()
+    const operations = shoreEdits[edit]
+    for (let i = operations.length - 1; i >= 0; i--) {
+      const [start, count, points] = operations[i]
+      ring.splice(start, count, ...points)
+    }
+    const parts = row[3].slice()
+    parts[part] = [ring, ...original.slice(1)]
+    corrected[index] = [...row.slice(0, 3), parts, ...row.slice(4)]
+  }
+  return corrected
+}
+
 function territoryStore(dates, readRows, readIslands, prepareRows) {
   const cache = new Map()
   return {

@@ -397,3 +397,63 @@ const modernMilestones = {
   'Democratic Republic of the Congo': ['Independence', 'belgian'],
   'Republic of the Congo': ['Independence', 'brazzaville'],
 }
+
+// Some source links denote shared palettes, unions or administrations.
+// A colour match alone does not establish a colonial relationship.
+const solidAffiliations = new Set([
+  'East Prussia',
+  'Far Eastern SSR',
+  'United Kingdom of Great Britain and Ireland',
+  'Kingdom of Italy',
+  'Hanover',
+  'Mecklenburg-Strelitz',
+  'Kingdom of Ireland',
+  'Finnmark',
+  'Sardinia',
+  'Kingdom of Sardinia',
+  'Sicily',
+  'Naples',
+  'Milan',
+  'Franche-Comté',
+  'Iceland',
+  'Saar Protectorate',
+  'South Africa',
+  'Dominion of Newfoundland',
+  'Fezzan (Frech Lybia)',
+  'Cyraneica (UK Lybia)',
+  'Tripolitana (UK Lybia)',
+  'Mandatory Palestine (GB)',
+  'Syria (France)',
+  'Mesopotamia (GB)',
+  'Ethiopia (Italy)',
+])
+const offshoreColonies = new Set([
+  'Greenland',
+  'Bermuda',
+  'Saint Helena',
+  'French Polynesia',
+  'New Caledonia',
+  'Falkland Islands',
+  'British Virgin Islands',
+  'Cayman Islands',
+  'Montserrat',
+  'Pitcairn Islands',
+  'Wallis and Futuna',
+  'Saint Pierre and Miquelon',
+  'South Georgia and the Islands',
+  'Cabo Verde',
+  'Guam',
+  'Malta',
+  'The Bahamas',
+  'Fiji',
+])
+
+// First January map on which a continuing affiliation is shown without stripes.
+const unstripedFrom = {
+  Guadeloupe: 1946,
+  Martinique: 1946,
+  'French Guiana': 1946,
+  Greenland: 1954,
+  'Puerto Rico': 1953,
+  'Hong Kong': 1998,
+}

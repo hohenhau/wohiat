@@ -8,6 +8,9 @@ const atlasData = {
     snapshotDates(),
     (date) => homelandRows(snapshotRows(date), date),
     (date) => islandLinks[baseMapYear(date)] ?? {},
-    (rows, date) => rhineRows(rows, date),
+    (rows, date) => {
+      const joined = rhineRows(coastRows(rows, date), date)
+      return islandLabelRows(joined, date, islandHistory.groups)
+    },
   ),
 }

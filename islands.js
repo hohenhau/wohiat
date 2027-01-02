@@ -21,22 +21,11 @@ function islandVisible(polygon, radius) {
 
 // A dated transfer supersedes a long map fade. Both frames consult
 // the same timeline, using January 1 for the selected year.
-const sardinianIslands = new Set([3205, 275, 2611, 2615, 2382, 2383])
-const transferIds = new Set([2990, 3206, ...sardinianIslands])
+const islandPeriods = new Map()
+for (const { rings, periods } of islandHistory.transfers)
+  for (const id of rings) islandPeriods.set(id, periods)
 function islandTransfer(id, year) {
-  if (id === 2990 && year >= 1715 && year <= 1815) {
-    if (year >= 1757 && year <= 1763) return 'France'
-    if (year <= 1782 || (year >= 1799 && year <= 1802)) return 'United Kingdom'
-    return 'Spain'
-  }
-  if (id === 3206 && year >= 1715 && year <= 1815) {
-    if (year >= 1795 && year <= 1796) return 'United Kingdom'
-    if (year >= 1770) return 'France'
-    if (year >= 1756) return 'Corsican Republic'
-    return 'Genoa'
-  }
-  if (sardinianIslands.has(id) && year >= 1721 && year <= 1860) return 'Kingdom of Sardinia'
-  return null
+  return islandPeriods.get(id)?.find(([start, end]) => year >= start && year <= end)?.[2] ?? null
 }
 function islandView(date) {
   if (islandViews.has(date)) return islandViews.get(date)
@@ -51,7 +40,7 @@ function islandView(date) {
     for (const id of ids) {
       const polygon = physicalData.shore.coordinates[id]
       if (!islandVisible(polygon, radius)) continue
-      const transfer = transferIds.has(id) ? id : null
+      const transfer = islandPeriods.has(id) ? id : null
       if (!parts.has(transfer)) parts.set(transfer, [])
       parts.get(transfer).push(polygon)
     }
@@ -80,7 +69,7 @@ function islandAreas(date, entries) {
   const owners = new Map()
   for (const entry of entries) if (entry.primary) owners.set(polityKey(entry.name), entry)
   return islandView(snapshot).map(({ region, path, owner, estimated, transfer }) => {
-    const override = transfer && islandTransfer(transfer, Math.round(shown))
+    const override = transfer !== null && islandTransfer(transfer, Math.round(shown))
     if (override) owner = override
     const parent = owners.get(polityKey(owner))
     const name = override || region.name

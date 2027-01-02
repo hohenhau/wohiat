@@ -71,7 +71,9 @@ test('Mediterranean islands stay covered on both sides of the 1782 fade', () => 
 })
 test('date-specific transfers take precedence over a multi-decade fade', () => {
   const transfer = vm.runInNewContext(
-    fs.readFileSync(__dirname + '/../islands.js', 'utf8') + ';islandTransfer',
+    ['data/island-history', 'islands']
+      .map((file) => fs.readFileSync(__dirname + '/../' + file + '.js', 'utf8'))
+      .join('\n') + ';islandTransfer',
   )
   assert.equal(transfer(2990, 1782), 'United Kingdom')
   assert.equal(transfer(2990, 1783), 'Spain')
@@ -109,4 +111,9 @@ test('large Arctic islands and their islets inherit the appropriate dated affili
       for (const id of [22, 33, 76, 2552, 3203]) assert.equal(affiliation(year, id), undefined)
     }
   }
+})
+test('Greenland uses the full shore in the postwar frame without combining divided islands', () => {
+  assert.equal(affiliation(1920, 32), 'Greenland|Denmark')
+  for (const id of [61, 62, 63, 64]) assert.equal(affiliation(1920, id), 'Greenland|Denmark|~')
+  for (const id of [8, 12]) assert.equal(affiliation(1920, id), undefined)
 })

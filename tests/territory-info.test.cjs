@@ -109,3 +109,8 @@ test('East Prussia uses the German regime palette without colonial stripes', () 
   }
   assert.notEqual(card('East Prussia', 1932).color, card('East Prussia', 1933).color)
 })
+
+test('the colonial pattern ends independently of the governing colour', () => {
+  assert.equal(territoryStyle('Greenland', 1919, 1920, 'Denmark').colonyOf, 'Denmark')
+  assert.equal(territoryStyle('Greenland', 1954, 1960, 'Denmark').colonyOf, null)
+})

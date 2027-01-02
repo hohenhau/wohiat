@@ -145,10 +145,12 @@ scene.add(
    if(political)layer=texture2D(territories,screen);
    if(patterned){
      vec2 mask=texture2D(patternMask,screen).rg;
-     float colonial=bands(uv.x+.5*uv.y,stripeScale/14.,.18);
-     float occupied=bands(uv.x-.5*uv.y,stripeScale/8.,.11);
-     layer.rgb=mix(layer.rgb,vec3(1.),.47*mask.r*colonial);
-     layer.rgb=mix(layer.rgb,vec3(.098,.129,.212),.26*mask.g*occupied);
+     // Shared spacing and contrast, mirrored about the equator.
+     float cycles=stripeScale/8.;
+     float colonial=bands(uv.x+.5*uv.y,cycles,.11);
+     float occupied=bands(uv.x-.5*uv.y,cycles,.11);
+     float hatch=dot(mask,vec2(colonial,occupied));
+     layer.rgb=mix(layer.rgb,vec3(.098,.129,.212),.26*hatch);
    }
    vec3 result=mix(base,layer.rgb,layer.a);
    if(humanGrid){
@@ -460,10 +462,14 @@ function draw() {
       for (let a of regions) {
         if (!a.primary || a.major || a.culture || a.name.length > 26 || (r < 360 && a.name.length > 10))
           continue
-        let [x, y, z] = project(a.point)
         ctx.globalAlpha = a.alpha
+        const [x, y, z] = project(a.point)
         if (z > 0.48 && r > 230)
           label(a.displayName.toUpperCase(), x, y, '11px Georgia', '#ffefd7', 1.45)
+        for (const [title, point] of a.evidence?.extraLabels ?? []) {
+          const [u, v, depth] = project(point)
+          if (depth > 0.48 && r > 230) label(title.toUpperCase(), u, v, '11px Georgia', '#ffefd7', 1.45)
+        }
       }
   }
   ctx.globalAlpha = 1
